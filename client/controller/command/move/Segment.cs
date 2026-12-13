@@ -1,13 +1,14 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 
-namespace DF.Lib.Command.Move;
+namespace DF.Controller.Command.Move;
 
-protected class _MoveSegment(
+class Segment(
     DF.Lib.Tween.Base<DF.Lib.Position.Position, DF.Lib.Path.FrameData> p,
     DF.Lib.Position.Position src,
     DF.Lib.Position.Position dst
-    ) : DF.Lib.Command.Base, DF.Lib.Command.ICommand
+    ) : DF.Controller.Command.Base, DF.Controller.Command.ICommand
 {
     DF.Lib.Position.Position _src = src;
     DF.Lib.Position.Position _dst = dst;
@@ -16,19 +17,22 @@ protected class _MoveSegment(
 
     DF.Lib.Tween.Base<DF.Lib.Position.Position, DF.Lib.Path.FrameData> _position = p;
 
-    public override void Execute(ulong t)
+    public override void Execute()
     {
         throw new NotImplementedException();
     }
 
-    public override DF.Lib.State State(ulong t)
+    public override DF.Lib.State State()
     {
-        var s = base.State(t);
+        var s = base.State();
         switch (s)
         {
             case DF.Lib.State.Executing:
-                if (this._position.KeyFrames(0, t).Where(f => f.D.ID == this._id).Any())
+                if (this._position.KeyFrames(
+                    this._timer().PrevTick(),
+                    this._timer().CurrTick()).Any(f => f.D.ID == this._id))
                 {
+                    this._SetState(DF.Lib.State.Done);
                     return DF.Lib.State.Done;
                 }
                 return s;

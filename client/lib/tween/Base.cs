@@ -62,9 +62,6 @@ public readonly record struct Frame<U, W> where U : struct
 	}
 }
 
-[Godot.Signal]
-public delegate void ShowNoteEventHandler(int input, double time);
-
 public class Base<U, W>(InterpolationType t) : ITween<U, W>, INode
 	where U : struct
 {

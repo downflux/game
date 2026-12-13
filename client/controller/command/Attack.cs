@@ -1,4 +1,4 @@
-namespace DF.Lib.Command;
+namespace DF.Controller.Command;
 
 public interface IAttack
 {
