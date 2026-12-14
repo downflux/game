@@ -1,0 +1,17 @@
+[gd_scene format=3 uid="uid://bu2q8ios3cb1y"]
+
+[ext_resource type="PackedScene" uid="uid://sd67f3pn1xdl" path="res://model/cliff/cliff.tscn" id="1_xvg8n"]
+[ext_resource type="Texture2D" uid="uid://c7i0k8k5sdtu" path="res://assets/cliffs.png" id="2_ee7pv"]
+
+[node name="Cliff" unique_id=1047630257 instance=ExtResource("1_xvg8n")]
+
+[node name="Top" parent="." index="0" unique_id=1192696944]
+texture = ExtResource("2_ee7pv")
+region_enabled = true
+region_rect = Rect2(96, 128, 64, 32)
+
+[node name="Bottom" parent="." index="1" unique_id=1422947440]
+position = Vector2(16, 56)
+texture = ExtResource("2_ee7pv")
+region_enabled = true
+region_rect = Rect2(96, 160, 96, 112)

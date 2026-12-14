@@ -1,0 +1,11 @@
+[gd_scene format=3 uid="uid://sd67f3pn1xdl"]
+
+[ext_resource type="Script" uid="uid://bgtp3krcm2txu" path="res://model/cliff/cliff.gd" id="1_pafja"]
+
+[node name="Cliff" type="Node2D" unique_id=1047630257]
+y_sort_enabled = true
+script = ExtResource("1_pafja")
+
+[node name="Top" type="Sprite2D" parent="." unique_id=1192696944]
+
+[node name="Bottom" type="Sprite2D" parent="." unique_id=1422947440]

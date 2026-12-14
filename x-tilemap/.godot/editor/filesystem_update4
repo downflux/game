@@ -1,0 +1,13 @@
+res://lib/layers.gd
+res://view/layer/layer.tscn
+res://model/cliff/cliff.gd
+res://model/cliff/cliff.tscn
+res://model/cliff/cliff_n.tscn
+res://model/cliff/cliff_ne.tscn
+res://model/cliff/cliff_se.tscn
+res://model/cliff/cliff_sw.tscn
+res://model/cliff/cliff_nw.tscn
+res://model/cliff/cliff_e.tscn
+res://model/cliff/cliff_s.tscn
+res://model/cliff/cliff_w.tscn
+res://model/cliff/south.tscn
