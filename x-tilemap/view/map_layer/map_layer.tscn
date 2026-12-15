@@ -1,0 +1,17 @@
+[gd_scene format=3 uid="uid://cxfd8d21jriq"]
+
+[ext_resource type="Script" uid="uid://c3voykrrkhpxx" path="res://view/map_layer/map_layer.gd" id="1_ujavb"]
+[ext_resource type="PackedScene" uid="uid://bgy4ph83rwopb" path="res://view/map_layer/sprite_layer/ground.tscn" id="2_y3l3m"]
+[ext_resource type="PackedScene" uid="uid://cdt6glk8rxdn1" path="res://view/map_layer/sprite_layer/decoration.tscn" id="3_gj2dn"]
+[ext_resource type="PackedScene" uid="uid://dsjkybr7jgd1f" path="res://view/map_layer/sprite_layer/obstacle.tscn" id="4_w4j6c"]
+
+[node name="MapLayer" type="Node2D" unique_id=20632225]
+script = ExtResource("1_ujavb")
+
+[node name="Ground" parent="." unique_id=1608658743 instance=ExtResource("2_y3l3m")]
+
+[node name="Decoration" parent="." unique_id=276607271 instance=ExtResource("3_gj2dn")]
+
+[node name="Obstacle" parent="." unique_id=1484078149 instance=ExtResource("4_w4j6c")]
+
+[node name="Unit" type="Node2D" parent="." unique_id=465547683]

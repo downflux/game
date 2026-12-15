@@ -1,0 +1,7 @@
+[gd_scene format=3 uid="uid://dnkxama7l1kvg"]
+
+[ext_resource type="Script" uid="uid://dnrmweml73r3l" path="res://view/map_layer/sprite_layer/sprite_layer.gd" id="1_2b78g"]
+
+[node name="SpriteLayer" type="Node2D" unique_id=1252358250]
+y_sort_enabled = true
+script = ExtResource("1_2b78g")

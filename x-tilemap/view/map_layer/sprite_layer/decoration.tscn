@@ -1,0 +1,23 @@
+[gd_scene format=3 uid="uid://cdt6glk8rxdn1"]
+
+[ext_resource type="Texture2D" uid="uid://biaayduwolsjb" path="res://assets/decoration.png" id="1_po5tm"]
+[ext_resource type="Script" uid="uid://dnrmweml73r3l" path="res://view/map_layer/sprite_layer/sprite_layer.gd" id="2_qycjg"]
+
+[sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_l8f0h"]
+texture = ExtResource("1_po5tm")
+texture_region_size = Vector2i(64, 32)
+0:0/0 = 0
+
+[sub_resource type="TileSet" id="TileSet_2qxgk"]
+tile_shape = 1
+tile_layout = 4
+tile_size = Vector2i(64, 32)
+sources/2 = SubResource("TileSetAtlasSource_l8f0h")
+
+[node name="Decoration" type="TileMapLayer" unique_id=1719560093]
+z_index = 1
+y_sort_enabled = true
+tile_set = SubResource("TileSet_2qxgk")
+script = ExtResource("2_qycjg")
+l = 1
+metadata/_custom_type_script = "uid://dnrmweml73r3l"

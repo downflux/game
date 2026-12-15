@@ -29,6 +29,6 @@ enum Z {
   DECORATION = GROUND + 1,
 
   # Units and obstacles will be y-sorted.
-  UNIT    = N + 2,
+  UNIT    = GROUND + 2,
   OBSTACLE = UNIT,
 }

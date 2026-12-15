@@ -18,12 +18,8 @@ func _process(delta: float) -> void:
 
 func _ready() -> void:
 	if Engine.is_editor_hint():
-		get_node("Ground").z_as_relative = true
-		get_node("Ground").z_index = LibLayers.Z.GROUND
-		get_node("Decoration").z_as_relative = true
-		get_node("Decoration").z_index = LibLayers.Z.DECORATION
-		get_node("Obstacle").z_as_relative = true
-		get_node("Obstacle").z_index = LibLayers.Z.OBSTACLE
 		get_node("Unit").z_as_relative = true
 		get_node("Unit").z_index = LibLayers.Z.UNIT
+		get_node("Unit").y_sort_enabled = true
+		
 		z_as_relative = true
