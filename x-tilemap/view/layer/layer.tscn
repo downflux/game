@@ -1,6 +1,7 @@
 [gd_scene format=4 uid="uid://cxfd8d21jriq"]
 
 [ext_resource type="Texture2D" uid="uid://bkh5gaqj1oug2" path="res://assets/terrain.png" id="1_574iu"]
+[ext_resource type="Script" uid="uid://c3voykrrkhpxx" path="res://view/layer/layer.gd" id="1_ujavb"]
 [ext_resource type="PackedScene" uid="uid://cncq6xviapjec" path="res://model/cliff/north.tscn" id="2_l8f0h"]
 [ext_resource type="Texture2D" uid="uid://biaayduwolsjb" path="res://assets/decoration.png" id="2_u6htv"]
 [ext_resource type="PackedScene" uid="uid://bu2q8ios3cb1y" path="res://model/cliff/east.tscn" id="3_ey0te"]
@@ -46,18 +47,16 @@ tile_size = Vector2i(64, 32)
 sources/2 = SubResource("TileSetAtlasSource_l8f0h")
 
 [node name="Layer" type="Node2D" unique_id=20632225]
+script = ExtResource("1_ujavb")
 
 [node name="Ground" type="TileMapLayer" parent="." unique_id=1862474577]
 tile_map_data = PackedByteArray("AAAAAP//AAAAAAAAAAABAP//AAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD//wAAAAAAAAAAAAD/////AAAAAAAAAAD///7/AAAAAAAAAAAAAP7/AAAAAAAAAAABAP7/AAAAAAAAAAACAAEAAAAAAAAAAAABAAEAAAAAAAAAAAAAAAEAAAAAAAAAAAD//wEAAAAAAAAAAAD+/wEAAAAAAAAAAAD+/wAAAAAAAAAAAAD+////AAAAAAAAAAD+//7/AAAAAAAAAAD+//3/AAAAAAAAAAD///3/AAAAAAAAAAAAAP3/AAAAAAAAAAABAP3/AAAAAAAAAAACAP3/AAAAAAAAAAACAP7/AAAAAAAAAAACAP//AAAAAAAAAAACAAAAAAAAAAAAAAD9/wIAAAAAAAAAAAADAAIAAAAAAAAAAAAAAAIAAQAAAAAABAD9//z/AAAAAAAAAAADAPz/AAAAAAAAAAAAAPz/AAAAAAAAAAADAP//AAAAAAAAAAD9////AAAAAAAAAAABAAIAAQAAAAAAAQABAAMAAQAAAAAAAwABAAQAAQAAAAAAAgAAAAQAAQAAAAAABgD//wQAAQAAAAAABQD//wMAAQAAAAAABwD//wIAAQAAAAAACAAAAAMAAAAAAAAAAAA=")
 tile_set = SubResource("TileSet_l8f0h")
 
 [node name="Decoration" type="TileMapLayer" parent="." unique_id=758497582]
-visible = false
 tile_map_data = PackedByteArray("AAD9/wIAAgAAAAAAAAD+/wIAAgAAAAAAAAD//wIAAgAAAAAAAAAAAAIAAgAAAAAAAAABAAIAAgAAAAAAAAACAAIAAgAAAAAAAAADAAIAAgAAAAAAAAADAAEAAgAAAAAAAAACAAEAAgAAAAAAAAABAAEAAgAAAAAAAAAAAAEAAgAAAAAAAAD//wEAAgAAAAAAAAD+/wEAAgAAAAAAAAD9/wEAAgAAAAAAAAA=")
 tile_set = SubResource("TileSet_2qxgk")
 
 [node name="Obstacle" type="TileMapLayer" parent="." unique_id=1593553619]
-visible = false
 
 [node name="Unit" type="TileMapLayer" parent="." unique_id=819274182]
-visible = false
