@@ -1,0 +1,45 @@
+[gd_scene format=4 uid="uid://irvdymopekwk"]
+
+[ext_resource type="PackedScene" uid="uid://cxfd8d21jriq" path="res://view/layer/layer.tscn" id="1_3jxsc"]
+[ext_resource type="Texture2D" uid="uid://1tkcnqsxyqfo" path="res://assets/x_unit.png" id="2_mtvhh"]
+
+[node name="Map" type="Node2D" unique_id=200192308]
+
+[node name="L0" parent="." unique_id=20632225 instance=ExtResource("1_3jxsc")]
+
+[node name="Ground" parent="L0" index="0" unique_id=1862474577]
+tile_map_data = PackedByteArray("AAD7/wUAAAAAAAAAAAD7/wYAAAAAAAAAAAD8/wYAAAAAAAAAAAD9/wYAAAAAAAAAAAD+/wYAAAAAAAAAAAD6/wUAAAAAAAAAAAD6/wQAAAAAAAAAAAD6/wMAAAAAAAAAAAD6/wYAAAAAAAAAAAD9/wQAAAAAAAAAAAA=")
+
+[node name="Decoration" parent="L0" index="1" unique_id=758497582]
+z_index = 1
+
+[node name="Obstacle" parent="L0" index="2" unique_id=1593553619]
+z_index = 5
+
+[node name="Unit" parent="L0" index="3" unique_id=819274182]
+z_index = 5
+
+[node name="Player" type="Sprite2D" parent="L0" unique_id=107496204]
+z_index = 5
+position = Vector2(94, 175)
+texture = ExtResource("2_mtvhh")
+
+[node name="L5" parent="." unique_id=1007566505 instance=ExtResource("1_3jxsc")]
+z_index = 15
+position = Vector2(0, -80)
+l = 5
+
+[node name="Ground" parent="L5" index="0" unique_id=1862474577]
+tile_map_data = PackedByteArray("AAD8/wQAAQAAAAAABQA=")
+
+[node name="Decoration" parent="L5" index="1" unique_id=758497582]
+z_index = 1
+
+[node name="Obstacle" parent="L5" index="2" unique_id=1593553619]
+z_index = 5
+
+[node name="Unit" parent="L5" index="3" unique_id=819274182]
+z_index = 5
+
+[editable path="L0"]
+[editable path="L5"]

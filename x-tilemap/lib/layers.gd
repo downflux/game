@@ -1,5 +1,8 @@
 class_name LibLayers
 
+const ORIGIN: Vector2 = Vector2.ZERO
+
+# Number of individual z-layers in a single map layer.
 const N: int = 3
 
 # INDEX is the relative z-index of a layer to the height of the map.
