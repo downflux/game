@@ -9,10 +9,10 @@
 position = Vector2(0, -16)
 texture = ExtResource("2_xuda8")
 region_enabled = true
-region_rect = Rect2(64, 288, 64, 32)
+region_rect = Rect2(128, 368, 96, 64)
 
 [node name="Bottom" parent="." index="1" unique_id=1422947440]
-position = Vector2(0, 64)
+position = Vector2(0, 56)
 texture = ExtResource("2_xuda8")
 region_enabled = true
-region_rect = Rect2(64, 320, 128, 128)
+region_rect = Rect2(96, 432, 160, 144)

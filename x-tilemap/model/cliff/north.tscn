@@ -8,10 +8,10 @@
 [node name="Top" parent="." index="0" unique_id=1192696944]
 texture = ExtResource("2_4kj1k")
 region_enabled = true
-region_rect = Rect2(64, 0, 64, 32)
+region_rect = Rect2(96, 0, 96, 64)
 
 [node name="Bottom" parent="." index="1" unique_id=1422947440]
-position = Vector2(0, 32)
+position = Vector2(0, 40)
 texture = ExtResource("2_4kj1k")
 region_enabled = true
-region_rect = Rect2(64, 32, 128, 96)
+region_rect = Rect2(96, 64, 160, 112)

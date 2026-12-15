@@ -52,9 +52,12 @@ tile_map_data = PackedByteArray("AAAAAP//AAAAAAAAAAABAP//AAAAAAAAAAABAAAAAAAAAAA
 tile_set = SubResource("TileSet_l8f0h")
 
 [node name="Decoration" type="TileMapLayer" parent="." unique_id=758497582]
+visible = false
 tile_map_data = PackedByteArray("AAD9/wIAAgAAAAAAAAD+/wIAAgAAAAAAAAD//wIAAgAAAAAAAAAAAAIAAgAAAAAAAAABAAIAAgAAAAAAAAACAAIAAgAAAAAAAAADAAIAAgAAAAAAAAADAAEAAgAAAAAAAAACAAEAAgAAAAAAAAABAAEAAgAAAAAAAAAAAAEAAgAAAAAAAAD//wEAAgAAAAAAAAD+/wEAAgAAAAAAAAD9/wEAAgAAAAAAAAA=")
 tile_set = SubResource("TileSet_2qxgk")
 
 [node name="Obstacle" type="TileMapLayer" parent="." unique_id=1593553619]
+visible = false
 
 [node name="Unit" type="TileMapLayer" parent="." unique_id=819274182]
+visible = false
