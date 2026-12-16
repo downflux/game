@@ -1,78 +1,32 @@
 Terrain
 ----
 
-We will consider a game map to be an ordered set of "map layers". Each layer
-consists of multiple, stacked Godot `TileMapLayer` objects, e.g. the "terrain",
-"decoration", and "obstacle" layers, etc.
+The sprites here will be the tileset used for the vertex bitmask lookup. Each
+bitmask will consist of four bits, representing the cardinal directions NE, SE,
+SW, NW. In the tileset, we consider the top of the tileset to be the northeast
+direction. Each tile will be of 64 x 32 size, but will be encapsulated by 16px
+on all sides resulting in a 96 x 80 sprite, which will allow for any additional
+graphical flourishes in the sprites without changing the overall sprite size.
 
-In order to simplify map generation, we will consider a 2D grid of *vertices*,
-representing the height of the terrain at these points. For a flat tile, the
-height will be the same at all four vertices. This vertex map may be generated
-from a set of terrain (i.e. tile) heights.
-
-```
-     N
-
-   2 1 0
-W  1 1 0  E
-   0 0 0
-
-     S
-```
-
-Our tilemap will be limited to elevation changes of at most one level in between
-vertices. That is, a set of vertices of the form
+The sprites will be grouped by their `(X, Y)` leading bits --
 
 ```
-0 2
-1 1
+       X
+       0    1
+       0 1  0 1
+
+Y 0 0  A B  C D
+    1  E F  G H
+
+  1 0  I J  K L
+    1  M N  O P
 ```
 
-is forbidden, since there is an elevation change of two. This means that there
-are at most 15[^1] combinations of vertices, which we will represent using a
-bitmask.
+Which is to say,
 
-Trivially, there will be only a single layer of terrain -- that is, we will not
-support tunneling. Considering the goal is to create a map for an isometric RTS
-game, we do not want to create a world in which units may be hidden from their
-controllers. This may be a fun extension for the future, though.
-
-## Cliffs
-
-> [!Note]
-> TODO(minkezhang): Implement cliff generation.
-
-Consider the edge of an arbitrary cliff face in a tile map. This edge must have
-some inherent 3D height (to cut off the bottom from the top of the cliff). We
-may manually add predefined set pieces to the terrain height map (i.e. the
-numbers-only object, not the Godot `TileMapLayer` construct). We may also
-consider a separate noise generator which will define regions of "cliffs" vs.
-"oceans", similar to the nested Perlin noise used for Minecraft world
-generation.
-
-## Bridges
-
-> [!Note]
-> TODO(minkezhang): Implement bridge support.
-
-## Sources
-
-* Lukasiewicz, Peter. 2019. *SuperTilemap*. GitHub.
-  https://github.com/PetePete1984/SuperTilemap.
-
-  > [!Note]
-  > This repo gave the inspiration for using vertex-based map generation. No
-  > code from this repo was used.
-
-* Lague, Sebastion. 2019. *Coding Adventure: Marching Cubes*. YouTube.
-  https://www.youtube.com/watch?v=M3iI2l0ltbE.
-
-  > [!Note]
-  > This is a motivating 3D example of the workflow we will be following
-  > (roughly speaking, marching squares).
-
-* Lague, Sebastion. 2016. *Procedural Landmass Generation (E01: Introduction)*.
-  Youtube. https://www.youtube.com/watch?v=wbpMiKiSKm8.
-
-[^1]: `0000` and `1111` are both valid values for the bitmask, but are identical
-    tiles, so we will internally transform `1111` into `0000`.
+```
+A = 0000
+B = 0100
+F = 0101
+...
+```
