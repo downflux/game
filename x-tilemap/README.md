@@ -69,6 +69,11 @@ controllers. This may be a fun extension for the future, though.
 > https://www.reddit.com/r/godot/comments/m84cqm/ for potentially more reading
 > sources.
 
+## Map Editor
+
+> [!Note]
+> TODO(minkezhang): Implement a map editor.
+
 ## Rendering
 
 > [!Note]
