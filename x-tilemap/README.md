@@ -6,11 +6,11 @@ consists of multiple, stacked Godot `TileMapLayer` objects, e.g. the "terrain",
 "decoration", and "obstacle" layers, etc.
 
 In order to simplify map generation, we will consider a 2D grid of *vertices*,
-representing the height of the terrain at these points. For a flat tile, the
-height will be the same at all four vertices. This vertex map may be generated
-from a set of terrain (i.e. tile) heights.
+representing the height of the terrain at these points.
 
 ```
+# vertex map
+
      N
 
    2 1 0
@@ -24,6 +24,8 @@ Our tilemap will be limited to elevation changes of at most one level in between
 vertices. That is, a set of vertices of the form
 
 ```
+# invalid vertex map
+
 0 2
 1 1
 ```
@@ -32,10 +34,41 @@ is forbidden, since there is an elevation change of two. This means that there
 are at most 15[^1] combinations of vertices, which we will represent using a
 bitmask.
 
+## Marching Square
+
+Given a vertex map, we can build the boundaries between different heights (i.e.
+the ramps) using the Marching Square algorithm[^2].
+
+Extend the map first such that the tiles outside the existing map border are of
+the same height as the adjacent ones --
+
+```
+# vertex map
+
+0   0 1
+  ----- # border
+0 | 0 1
+1 | 1 0
+```
+
+Then, iterate through the vertex values of the map `min <= t < max`, using each
+value as the input threshold `t` for Marching Squares; build a ternary
+classification grid for all values based on the test `v - 1 <= t < v`. For each
+2 x 2 set of vertices with non-null values, we will replace with the associate
+tile sprite in the Godot `TileMapLayer` of map layer `t` (offset by 16px).
+
 Trivially, there will be only a single layer of terrain -- that is, we will not
 support tunneling. Considering the goal is to create a map for an isometric RTS
 game, we do not want to create a world in which units may be hidden from their
 controllers. This may be a fun extension for the future, though.
+
+## Z-Layers
+
+> [!Note]
+> TODO(minkezhang): Explain how we have a `Node2D` parent which contains the
+> terrain, decoration, and buildings, each on their own z-layer. The z-layer of
+> the `Unit` `Node2D` child will be above all of these layers for the current
+> map layer.
 
 ## Cliffs
 
@@ -76,3 +109,4 @@ generation.
 
 [^1]: `0000` and `1111` are both valid values for the bitmask, but are identical
     tiles, so we will internally transform `1111` into `0000`.
+[^2]: https://en.wikipedia.org/wiki/Marching_squares
