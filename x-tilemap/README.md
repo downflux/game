@@ -1,6 +1,11 @@
 TileMap
 ----
 
+> [!Note]
+> TODO(minkezhang): Disambiguate and refactor files and terminology between map
+> "tiers" (ramps go up and down tiers), z-indicies, and Godot `TileMapLayer`
+> instances.
+
 We will consider a game map to be an ordered set of "map layers". Each layer
 consists of multiple, stacked Godot `TileMapLayer` objects, e.g. the "terrain",
 "decoration", and "obstacle" layers, etc.
