@@ -62,7 +62,25 @@ support tunneling. Considering the goal is to create a map for an isometric RTS
 game, we do not want to create a world in which units may be hidden from their
 controllers. This may be a fun extension for the future, though.
 
-## Z-Layers
+## Map Generation
+
+> [!Note]
+> Add Perlin noise vertex generator. Add terrace support for cliffs. See
+> https://www.reddit.com/r/godot/comments/m84cqm/ for potentially more reading
+> sources.
+
+## Rendering
+
+> [!Note]
+> TODO(minkezhang): Explain 2D cliff sprite z-index tricks.
+
+> [!Note]
+> TODO(minkezhang): Split terrain layer into "collision" and "sprite" sublayer.
+> The overarching Godot map object should have a biome enum, e.g. `CITY`,
+> `GRASS`, `SNOW`, etc. which will change the spritesheets used (and change map
+> lighting shaders if applicable).
+
+## Z-Indexing
 
 > [!Note]
 > TODO(minkezhang): Explain how we have a `Node2D` parent which contains the
@@ -106,6 +124,9 @@ generation.
 
 * Lague, Sebastion. 2016. *Procedural Landmass Generation (E01: Introduction)*.
   Youtube. https://www.youtube.com/watch?v=wbpMiKiSKm8.
+
+* Patel, Amit. 2022. *Making maps with noise functions*. Red Blob Games.
+  https://www.redblobgames.com/maps/terrain-from-noise/.
 
 [^1]: `0000` and `1111` are both valid values for the bitmask, but are identical
     tiles, so we will internally transform `1111` into `0000`.
