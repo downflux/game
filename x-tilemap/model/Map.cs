@@ -15,7 +15,7 @@ public struct TerrainInfo
   /// used to distinguish between "cliff" faces. A value of 0 represents a
   /// body of water. Valid values are within the interval [0, inf).
   /// </summary>
-  public int Terrace { get; internal set; }
+  public int? Terrace { get; internal set; }
   /// <summary>
   /// CliffDistance is the Chebyshev distance to the nearest cliff of the same
   /// terrace level.
@@ -35,16 +35,12 @@ public struct TerrainInfo
   /// </summary>
   /// 
   /// Valid values are within the interval [0, inf).
-  public int CliffDistance { get; internal set; }
+  public int? CliffDistance { get; internal set; }
 
   /// <summary>
-  /// Height is the absolute height of the cell. To construct the height, take
-  /// into consideration the terrace level (DownFlux considers one terrace to
-  /// be five half-tiles high) and the relative offset within that terrace.
-  /// 
-  /// Valid values are within the interval [0, inf), including sea levels.
+  /// Offset is the height of the cell relative to its terrace.
   /// </summary>
-  public int Height { get; internal set; }
+  public int? Offset { get; internal set; }
 
   /// <summary>
   /// We will treat position as the same rendered order, i.e. positive y values
@@ -72,13 +68,13 @@ public class Terrain
   /// </summary>
   public void Set(
     Godot.Vector2I p,
-    int terrace,
-    int cliff_distance,
-    int height)
+    int? terrace,
+    int? cliff_distance,
+    int? height)
   {
     this.data[p.X, p.Y].Terrace = terrace;
     this.data[p.X, p.Y].CliffDistance = cliff_distance;
-    this.data[p.X, p.Y].Height = height;
+    this.data[p.X, p.Y].Offset = height;
   }
 
   public TerrainInfo Get(Godot.Vector2I p)
@@ -124,9 +120,6 @@ public class Terrain
       {
         this.data[i, j] = new TerrainInfo
         {
-          Terrace = -1,
-          CliffDistance = -1,
-          Height = -1,
           Position = new Godot.Vector2I(i, j),
         };
       }

@@ -17,6 +17,8 @@ public struct Config
   public int TerrainMaxTerraceVariation = 2;
   public int TerrainTerraceElevation = 5;
 
+  internal float TerrainHighElevationCutoff = 0.85f;
+
   public Config()
   {
   }
@@ -37,7 +39,7 @@ public class Terrain
   private readonly Godot.RandomNumberGenerator random = new();
   private readonly Godot.FastNoiseLite ocean_noise = new();
   private readonly Godot.FastNoiseLite terrace_noise = new();
-  private readonly Godot.FastNoiseLite height_noise = new();
+  private readonly Godot.FastNoiseLite offset_noise = new();
 
   public Terrain(ulong s, Config c)
   {
@@ -46,11 +48,11 @@ public class Terrain
 
     this.terrace_noise.NoiseType = Godot.FastNoiseLite.NoiseTypeEnum.SimplexSmooth;
 
-    this.height_noise.NoiseType = Godot.FastNoiseLite.NoiseTypeEnum.Perlin;
-    this.height_noise.Frequency = 0.07f;
-    this.height_noise.FractalType = Godot.FastNoiseLite.FractalTypeEnum.Fbm;
-    this.height_noise.FractalLacunarity = 2.7f;
-    this.height_noise.FractalWeightedStrength = 0.75f;
+    this.offset_noise.NoiseType = Godot.FastNoiseLite.NoiseTypeEnum.Perlin;
+    this.offset_noise.Frequency = 0.07f;
+    this.offset_noise.FractalType = Godot.FastNoiseLite.FractalTypeEnum.Fbm;
+    this.offset_noise.FractalLacunarity = 2.7f;
+    this.offset_noise.FractalWeightedStrength = 0.75f;
   }
 
   public ulong GetSeed() => this.seed;
@@ -60,7 +62,7 @@ public class Terrain
     this.random.Seed = s;
     this.ocean_noise.Seed = (int)this.random.Randi();
     this.terrace_noise.Seed = (int)this.random.Randi();
-    this.height_noise.Seed = (int)this.random.Randi();
+    this.offset_noise.Seed = (int)this.random.Randi();
   }
 
   public void Generate(Model.Map m, ulong s)
@@ -69,7 +71,7 @@ public class Terrain
 
     this.SetTerrace(m);
     this.SetCliffDistance(m);
-    this.SetHeight(m);
+    this.SetOffset(m);
   }
 
   private void SetTerrace(Model.Map m)
@@ -79,13 +81,18 @@ public class Terrain
       float tn = this.terrace_noise.GetNoise2D(ti.Position.X, ti.Position.Y);
       m.Terrain().Set(
         ti.Position,
-        (int)Math.Floor(
-          Math.Pow(
-            Godot.Mathf.InverseLerp(-1, 1, tn),
-            this.config.TerrainLowElevationWeighting
-          ) * this.config.TerrainNTerraces),
+        (int)Godot.Mathf.Clamp(
+          Math.Floor(
+            Math.Pow(
+                Godot.Mathf.InverseLerp(
+                  -1,
+                  this.config.TerrainHighElevationCutoff,
+                  tn),
+              this.config.TerrainLowElevationWeighting
+            ) * this.config.TerrainNTerraces),
+          0, this.config.TerrainNTerraces - 1),
         ti.CliffDistance,
-        ti.Height);
+        ti.Offset);
     }
   }
 
@@ -94,26 +101,34 @@ public class Terrain
   /// there are no cliff edges. Because there are no cliff edges, all cliff
   /// distances remain at -1.
   /// </summary>
-  /// <param name="m"></param>
-  private void SetHeight(Model.Map m)
+  private void SetOffset(Model.Map m)
   {
     // Set initial height levels based if the cells are not too close to cliff
     // edge.
     foreach (Model.TerrainInfo ti in Model.Terrain.ForEach(m.Terrain()))
     {
-      float hn = this.height_noise.GetNoise2D(ti.Position.X, ti.Position.Y);
-      int offset = (int)Math.Floor(
-        Godot.Mathf.InverseLerp(-1, 1, hn) * (2 * this.config.TerrainMaxTerraceVariation + 1)) - this.config.TerrainMaxTerraceVariation;
+      float hn = this.offset_noise.GetNoise2D(ti.Position.X, ti.Position.Y);
+      int offset = (int)Godot.Mathf.Clamp(
+        Math.Floor(
+          // Allow for more local elevation fluctuations at the extreme ends
+          // of the allowed ranges.
+          Godot.Mathf.InverseLerp(
+            -0.5,
+            0.5,
+            hn) * (2 * this.config.TerrainMaxTerraceVariation + 1)),
+        0,
+        2 * this.config.TerrainMaxTerraceVariation
+      ) - this.config.TerrainMaxTerraceVariation;
 
-      int h = -1;
+      int? h = null;
 
       // Only directly set the elevation if the variance is able to be blended
       // back into the cliff edge.
       //
       // TODO(minkezhang): Implement height blending.
-      if (ti.CliffDistance > offset)
+      if (ti.CliffDistance > Math.Abs(offset))
       {
-        h = ti.Terrace * this.config.TerrainTerraceElevation + offset;
+        h = offset;
       }
 
       m.Terrain().Set(ti.Position, ti.Terrace, ti.CliffDistance, h);
@@ -137,7 +152,7 @@ public class Terrain
       if (is_cliff)
       {
         open.Enqueue(ti.Position);
-        m.Terrain().Set(ti.Position, ti.Terrace, 0, ti.Height);
+        m.Terrain().Set(ti.Position, ti.Terrace, 0, ti.Offset);
       }
     }
 
@@ -153,10 +168,10 @@ public class Terrain
       // cliff, and there is no need to update the cell in later passes. 
       foreach (Model.TerrainInfo n in Model.Terrain.ForEachNeighbor(m.Terrain(), p))
       {
-        if (ti.Terrace == n.Terrace && n.CliffDistance == -1)
+        if (ti.Terrace == n.Terrace && n.CliffDistance == null)
         {
           open.Enqueue(n.Position);
-          m.Terrain().Set(n.Position, n.Terrace, ti.CliffDistance + 1, n.Height);
+          m.Terrain().Set(n.Position, n.Terrace, ti.CliffDistance.Value + 1, n.Offset);
         }
       }
     }

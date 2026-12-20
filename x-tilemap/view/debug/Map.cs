@@ -28,20 +28,18 @@ public partial class Map : TileMapLayer
 		this.terrain_generator.Generate(this.map, seed);
 		foreach (Model.TerrainInfo ti in Model.Terrain.ForEach(this.map.Terrain()))
 		{
-			Vector2I atlas = new(-1, ti.Terrace);
+			Vector2I atlas = new(-1, ti.Terrace.Value);
 			if (ti.CliffDistance == 0)
 			{
 				atlas = new(5, atlas.Y);
 			}
-			else if (ti.Height < 0)
+			else if (ti.Offset == null)
 			{
 				atlas = new(6, atlas.Y);
 			}
 			else
 			{
-				atlas = new(
-					ti.Height - (ti.Terrace * 5) + 2,
-					atlas.Y);
+				atlas = new(ti.Offset.Value + 2, atlas.Y);
 			}
 			this.SetCell(ti.Position, 0, atlas);
 		}
