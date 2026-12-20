@@ -1,0 +1,19 @@
+<Project Sdk="Godot.NET.Sdk/4.8.0">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <EnableDynamicLoading>true</EnableDynamicLoading>
+    <LangVersion>13.0</LangVersion>
+    <Nullable>enable</Nullable> <!--Force nullable warnings -->
+  </PropertyGroup>
+  <PropertyGroup>
+    <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
+    <TestFramework>GdUnit4</TestFramework>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.0.0" />
+    <PackageReference Include="gdUnit4.api" Version="5.1.0-rc1" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="gdUnit4.test.adapter" Version="3.0.0" /> <!-- Testing -->
+  </ItemGroup>
+</Project>

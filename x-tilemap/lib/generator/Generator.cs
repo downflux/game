@@ -1,0 +1,164 @@
+using System;
+using System.Collections.Generic;
+using Godot;
+
+namespace DF.X.TileMap.Lib.Generator;
+
+public struct Config
+{
+  public int TerrainNTerraces = 4;
+  public float TerrainLowElevationWeighting = 1.6f;
+
+  /// <summary>
+  /// TerrainMaxTerraceVariation represents the maximum relative elevation
+  /// change with respect to a terrace. Setting to <c>2</c> means the height
+  /// delta is in the closed interval <c>[-2, 2]</c>.
+  /// </summary>
+  public int TerrainMaxTerraceVariation = 2;
+  public int TerrainTerraceElevation = 5;
+
+  public Config()
+  {
+  }
+}
+
+/// <summary>
+/// Terrain encapsulates all logic needed to create a <see cref="Model.Map"/>
+/// object with smooth and consistent terrain.
+/// 
+/// Creating e.g. resource fields, buildings, and bridges are not in-scope
+/// for this generator.
+/// </summary>
+public class Terrain
+{
+  private Config config;
+
+  private ulong seed;
+  private readonly Godot.RandomNumberGenerator random = new();
+  private readonly Godot.FastNoiseLite ocean_noise = new();
+  private readonly Godot.FastNoiseLite terrace_noise = new();
+  private readonly Godot.FastNoiseLite height_noise = new();
+
+  public Terrain(ulong s, Config c)
+  {
+    this.config = c;
+    this.SetSeed(s);
+
+    this.terrace_noise.NoiseType = Godot.FastNoiseLite.NoiseTypeEnum.SimplexSmooth;
+
+    this.height_noise.NoiseType = Godot.FastNoiseLite.NoiseTypeEnum.Perlin;
+    this.height_noise.Frequency = 0.07f;
+    this.height_noise.FractalType = Godot.FastNoiseLite.FractalTypeEnum.Fbm;
+    this.height_noise.FractalLacunarity = 2.7f;
+    this.height_noise.FractalWeightedStrength = 0.75f;
+  }
+
+  public ulong GetSeed() => this.seed;
+  public void SetSeed(ulong s)
+  {
+    this.seed = s;
+    this.random.Seed = s;
+    this.ocean_noise.Seed = (int)this.random.Randi();
+    this.terrace_noise.Seed = (int)this.random.Randi();
+    this.height_noise.Seed = (int)this.random.Randi();
+  }
+
+  public void Generate(Model.Map m, ulong s)
+  {
+    this.SetSeed(s);
+
+    this.SetTerrace(m);
+    this.SetCliffDistance(m);
+    this.SetHeight(m);
+  }
+
+  private void SetTerrace(Model.Map m)
+  {
+    foreach (Model.TerrainInfo ti in Model.Terrain.ForEach(m.Terrain()))
+    {
+      float tn = this.terrace_noise.GetNoise2D(ti.Position.X, ti.Position.Y);
+      m.Terrain().Set(
+        ti.Position,
+        (int)Math.Floor(
+          Math.Pow(
+            Godot.Mathf.InverseLerp(-1, 1, tn),
+            this.config.TerrainLowElevationWeighting
+          ) * this.config.TerrainNTerraces),
+        ti.CliffDistance,
+        ti.Height);
+    }
+  }
+
+  /// <summary>
+  /// TODO(minkezhang): Handle case where entire map is one terrace which means
+  /// there are no cliff edges. Because there are no cliff edges, all cliff
+  /// distances remain at -1.
+  /// </summary>
+  /// <param name="m"></param>
+  private void SetHeight(Model.Map m)
+  {
+    // Set initial height levels based if the cells are not too close to cliff
+    // edge.
+    foreach (Model.TerrainInfo ti in Model.Terrain.ForEach(m.Terrain()))
+    {
+      float hn = this.height_noise.GetNoise2D(ti.Position.X, ti.Position.Y);
+      int offset = (int)Math.Floor(
+        Godot.Mathf.InverseLerp(-1, 1, hn) * (2 * this.config.TerrainMaxTerraceVariation + 1)) - this.config.TerrainMaxTerraceVariation;
+
+      int h = -1;
+
+      // Only directly set the elevation if the variance is able to be blended
+      // back into the cliff edge.
+      //
+      // TODO(minkezhang): Implement height blending.
+      if (ti.CliffDistance > offset)
+      {
+        h = ti.Terrace * this.config.TerrainTerraceElevation + offset;
+      }
+
+      m.Terrain().Set(ti.Position, ti.Terrace, ti.CliffDistance, h);
+    }
+  }
+
+  private void SetCliffDistance(Model.Map m)
+  {
+    Queue<Godot.Vector2I> open = new();
+    Dictionary<Godot.Vector2I, bool> closed = new();
+
+    // Populate the initial cliffs.
+    foreach (Model.TerrainInfo ti in Model.Terrain.ForEach(m.Terrain()))
+    {
+      bool is_cliff = false;
+      foreach (Model.TerrainInfo n in Model.Terrain.ForEachNeighbor(m.Terrain(), ti.Position))
+      {
+        is_cliff |= ti.Terrace != n.Terrace;
+      }
+
+      if (is_cliff)
+      {
+        open.Enqueue(ti.Position);
+        m.Terrain().Set(ti.Position, ti.Terrace, 0, ti.Height);
+      }
+    }
+
+    // Run BFS over the map, flood-filling the rest of the cliff distances based
+    // on Chebychev distance from the nearest cliff face.
+    Godot.Vector2I p;
+    while (open.TryDequeue(out p))
+    {
+      Model.TerrainInfo ti = m.Terrain().Get(p);
+
+      // Because we are calculating Chebychev distance and we are using BFS, all
+      // cells closer than the current cell are guaranteed to be closer to the
+      // cliff, and there is no need to update the cell in later passes. 
+      foreach (Model.TerrainInfo n in Model.Terrain.ForEachNeighbor(m.Terrain(), p))
+      {
+        if (ti.Terrace == n.Terrace && n.CliffDistance == -1)
+        {
+          open.Enqueue(n.Position);
+          m.Terrain().Set(n.Position, n.Terrace, ti.CliffDistance + 1, n.Height);
+        }
+      }
+    }
+  }
+}

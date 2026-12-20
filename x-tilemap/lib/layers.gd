@@ -2,6 +2,10 @@ class_name LibLayers
 
 const ORIGIN: Vector2 = Vector2.ZERO
 
+const MIN_HEIGHT  =  0
+const MAX_HEIGHT  = 31
+const NULL_HEIGHT = 32
+
 # Number of individual z-layers in a single map layer.
 const N: int = 3
 
