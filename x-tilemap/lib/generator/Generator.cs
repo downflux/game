@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Godot;
 
 namespace DF.X.TileMap.Lib.Generator;
@@ -74,6 +75,10 @@ public class Terrain
     this.SetOffset(m);
   }
 
+  /// <summary>
+  /// SetTerrace will set the map terrace levals. All cells after calling this
+  /// function will have a non-null terrace value.
+  /// </summary>
   private void SetTerrace(Model.Map m)
   {
     foreach (Model.TerrainInfo ti in Model.Terrain.ForEach(m.Terrain()))
@@ -94,13 +99,63 @@ public class Terrain
         ti.CliffDistance,
         ti.Offset);
     }
+
+    // Smooth out jagged extrusions from the main mass of terraces. We want to
+    // deterministically avoid e.g.
+    //
+    //   x
+    // xxxx
+    //
+    // terraces; we'll use a neighbor average to smooth out these cells using
+    // a threshold box filter. Because the box filter smooths out cells
+    // iteratively, we need to run this operation until the total output is
+    // stable.
+    bool changed = false;
+    do
+    {
+      List<(Godot.Vector2I p, int? t, int? d, int? o)> updates = [];
+
+      foreach (Model.TerrainInfo ti in Model.Terrain.ForEach(m.Terrain()))
+      {
+        Dictionary<int, int> counts = new();
+        foreach (Model.TerrainInfo n in Model.Terrain.ForEachNeighbor(m.Terrain(), ti.Position))
+        {
+          if (!counts.ContainsKey(n.Terrace.Value))
+          {
+            counts[n.Terrace.Value] = 0;
+          }
+          counts[n.Terrace.Value]++;
+        }
+
+        if (!counts.ContainsKey(ti.Terrace.Value) || counts[ti.Terrace.Value] <= 3)
+        {
+          KeyValuePair<int, int> max = counts.MaxBy(k => k.Value);
+          if (max.Value >= 5)
+          {
+            updates.Add((ti.Position, max.Key, ti.CliffDistance, ti.Offset));
+          }
+        }
+      }
+
+      foreach (var u in updates)
+      {
+        m.Terrain().Set(u.p, u.t, u.d, u.o);
+      }
+      changed = updates.Count > 0;
+    } while (changed);
   }
 
   /// <summary>
-  /// TODO(minkezhang): Handle case where entire map is one terrace which means
-  /// there are no cliff edges. Because there are no cliff edges, all cliff
-  /// distances remain at -1.
+  /// SetOffset will set the map height levels relative to their underlying
+  /// terrace.
+  /// 
+  /// Currently, there may be cells whose offsets remain null after calling
+  /// this function.
+  /// 
+  /// TODO(minkezhang): Implement height blending in this function to ensure
+  /// all cells have a non-null offset value.
   /// </summary>
+  /// <param name="m"></param>
   private void SetOffset(Model.Map m)
   {
     // Set initial height levels based if the cells are not too close to cliff
@@ -124,9 +179,11 @@ public class Terrain
 
       // Only directly set the elevation if the variance is able to be blended
       // back into the cliff edge.
-      //
-      // TODO(minkezhang): Implement height blending.
-      if (ti.CliffDistance > Math.Abs(offset))
+      // 
+      // If there is a map with a single terrace, there are no cliffs, and all
+      // CliffDistance values will remain nil. We want to handle this corner
+      // case explicitly.
+      if (ti.CliffDistance == null || ti.CliffDistance.Value > Math.Abs(offset))
       {
         h = offset;
       }
@@ -135,17 +192,25 @@ public class Terrain
     }
   }
 
+  /// <summary>
+  /// SetCliffDistance will set a cell's distance to the nearest cliff of the
+  /// same terrace level. All cells after calling this function will have a
+  /// non-null terrace value.
+  /// </summary>
   private void SetCliffDistance(Model.Map m)
   {
     Queue<Godot.Vector2I> open = new();
-    Dictionary<Godot.Vector2I, bool> closed = new();
 
-    // Populate the initial cliffs.
+    // Populate the initial cliff edges.
     foreach (Model.TerrainInfo ti in Model.Terrain.ForEach(m.Terrain()))
     {
       bool is_cliff = false;
       foreach (Model.TerrainInfo n in Model.Terrain.ForEachNeighbor(m.Terrain(), ti.Position))
       {
+        if (!n.Real)
+        {
+          continue;
+        }
         is_cliff |= ti.Terrace != n.Terrace;
       }
 
@@ -153,6 +218,10 @@ public class Terrain
       {
         open.Enqueue(ti.Position);
         m.Terrain().Set(ti.Position, ti.Terrace, 0, ti.Offset);
+      }
+      else
+      {
+        m.Terrain().Set(ti.Position, ti.Terrace, null, ti.Offset);
       }
     }
 
@@ -168,6 +237,10 @@ public class Terrain
       // cliff, and there is no need to update the cell in later passes. 
       foreach (Model.TerrainInfo n in Model.Terrain.ForEachNeighbor(m.Terrain(), p))
       {
+        if (!n.Real)
+        {
+          continue;
+        }
         if (ti.Terrace == n.Terrace && n.CliffDistance == null)
         {
           open.Enqueue(n.Position);

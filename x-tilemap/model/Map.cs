@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Dynamic;
 using System.Runtime.InteropServices;
 
 namespace DF.X.TileMap.Model;
@@ -43,10 +44,18 @@ public struct TerrainInfo
   public int? Offset { get; internal set; }
 
   /// <summary>
+  /// Real represents if the cell actually exists or is a "pseudo"-cell outside
+  /// the bounds of the map.
+  /// </summary>
+  public bool Real { get; internal set; } = true;
+
+  /// <summary>
   /// We will treat position as the same rendered order, i.e. positive y values
   /// are oriented south.
   /// </summary>
   public Godot.Vector2I Position { get; internal set; }
+
+  public TerrainInfo() { }
 }
 
 public class Terrain
@@ -70,11 +79,11 @@ public class Terrain
     Godot.Vector2I p,
     int? terrace,
     int? cliff_distance,
-    int? height)
+    int? offset)
   {
     this.data[p.X, p.Y].Terrace = terrace;
     this.data[p.X, p.Y].CliffDistance = cliff_distance;
-    this.data[p.X, p.Y].Offset = height;
+    this.data[p.X, p.Y].Offset = offset;
   }
 
   public TerrainInfo Get(Godot.Vector2I p)
@@ -105,9 +114,20 @@ public class Terrain
         }
         if (p.X + i < 0 || p.X + i >= source.D.X || p.Y + j < 0 || p.Y + j >= source.D.Y)
         {
-          continue;
+          TerrainInfo reference = source.Get(new(Math.Clamp(p.X + i, 0, source.D.X - 1), Math.Clamp(p.Y + j, 0, source.D.Y - 1)));
+          yield return new TerrainInfo
+          {
+            Position = p,
+            Terrace = reference.Terrace,
+            CliffDistance = reference.CliffDistance,
+            Offset = reference.Offset,
+            Real = false,
+          };
         }
-        yield return source.Get(new Godot.Vector2I(p.X + i, p.Y + j));
+        else
+        {
+          yield return source.Get(new Godot.Vector2I(p.X + i, p.Y + j));
+        }
       }
     }
   }
