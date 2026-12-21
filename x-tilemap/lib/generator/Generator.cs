@@ -1,8 +1,6 @@
 using System;
 using System.Collections.Generic;
-using System.Dynamic;
 using System.Linq;
-using Godot;
 
 namespace DF.X.TileMap.Lib.Generator;
 
@@ -12,6 +10,7 @@ public enum Features
   FEATURE_NONE = 0,
   FEATURE_TERRACE_SMOOTHING = 1 << 1,
   FEATURE_TERRACE_OFFSET = 1 << 2,
+  FEATURE_TERRACE_OCEAN = 1 << 3,
 }
 
 /// <summary>
@@ -22,6 +21,9 @@ public enum Features
 /// </summary>
 public struct Config
 {
+  /// <summary>
+  /// TODO(minkezhang): Add Terrace enum and use that for terrace grid.
+  /// </summary>
   public readonly int TerrainNTerraces = 4;
 
   /// <summary>
@@ -43,12 +45,22 @@ public struct Config
   public float TerrainElevationBias = 0.5f;
 
   /// <summary>
+  /// TerrainOceanBias represents the preference for more or less oceans during
+  /// terrace generation. This is on top of the bodies of water generated
+  /// normally. Oceans may be adjacent to all terrace levels below the mountain
+  /// peak. This is a normalized value in the closed interval [0, 1]. A lower
+  /// value will generate less oceans.
+  /// </summary>
+  public float TerrainOceanBias = 0.5f;
+
+  /// <summary>
   /// Optional features of the map generation flow. All features should be on
   /// by default. Turning off features is useful for debugging.
   /// </summary>
   public Features Features =
     Features.FEATURE_TERRACE_SMOOTHING |
-    Features.FEATURE_TERRACE_OFFSET;
+    Features.FEATURE_TERRACE_OFFSET |
+    Features.FEATURE_TERRACE_OCEAN;
 
   public Config()
   {
@@ -59,8 +71,8 @@ public struct Config
 /// Terrain encapsulates all logic needed to create a <see cref="Model.Map"/>
 /// object with smooth and continuous terrain.
 /// 
-/// Creating e.g. resource fields, buildings, and bridges are not in-scope
-/// for this generator.
+/// Creating e.g. resource fields, buildings, and bridges are not in-scope for
+/// this generator.
 /// </summary>
 public class Terrain
 {
@@ -71,6 +83,7 @@ public class Terrain
   /// (0, inf), but sensible values should be within (1, 10].
   /// </summary>
   private static readonly float k_elevation_bias_weight = 3f;
+  private static readonly float k_ocean_bias_weight = 3f;
   private readonly Godot.RandomNumberGenerator random = new();
   private readonly Godot.FastNoiseLite ocean_noise = new();
   private readonly Godot.FastNoiseLite terrace_noise = new();
@@ -169,11 +182,11 @@ public class Terrain
         Generator.Terrain.k_elevation_bias_weight,
         Math.Abs(elevation_bias));
 
-      if (c.TerrainElevationBias > 0.5f)
+      if (elevation_bias > 0)
       {
         normalized_tn = 1 - Godot.Mathf.Pow(1 - normalized_tn, p);
       }
-      else if (c.TerrainElevationBias < 0.5f)
+      else if (elevation_bias < 0)
       {
         normalized_tn = Godot.Mathf.Pow(normalized_tn, p);
       }
@@ -186,10 +199,46 @@ public class Terrain
         ti.CliffDistance,
         ti.Offset);
     }
+    if (c.Features.HasFlag(Features.FEATURE_TERRACE_OCEAN))
+    {
+      this.GenerateOcean(m, c);
+    }
 
     if (c.Features.HasFlag(Features.FEATURE_TERRACE_SMOOTHING))
     {
       this.SmoothTerrace(m, c);
+    }
+  }
+
+  private void GenerateOcean(Model.Map m, Config c)
+  {
+    foreach (Model.TerrainInfo ti in Model.Terrain.ForEach(m.Terrain()))
+    {
+      float ocean_bias = Godot.Mathf.Lerp(-1, 1, (1 - c.TerrainOceanBias));
+      float on = this.ocean_noise.GetNoise2D(ti.Position.X, ti.Position.Y);
+      float normalized_on = Godot.Mathf.InverseLerp(-1, 1, on);
+      float p = Godot.Mathf.Pow(
+        Generator.Terrain.k_ocean_bias_weight,
+        Math.Abs(ocean_bias));
+
+      if (ocean_bias > 0)
+      {
+        normalized_on = 1 - Godot.Mathf.Pow(1 - normalized_on, p);
+      }
+      else if (ocean_bias < 0)
+      {
+        normalized_on = Godot.Mathf.Pow(normalized_on, p);
+      }
+
+      int terrace = (int)Godot.Mathf.Clamp(
+        Math.Floor(
+          normalized_on * 2),
+        0, 1);
+
+      if (terrace == 0 && ti.Terrace < 2)
+      {
+        m.Terrain().Set(ti.Position, terrace, ti.CliffDistance, ti.Offset);
+      }
     }
   }
 

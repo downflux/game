@@ -57,36 +57,6 @@ Dimension = Vector2i(50, 40)
 position = Vector2(832, 0)
 script = ExtResource("4_f38kl")
 
-[node name="TerraceOffset" type="Node2D" parent="UI" unique_id=318192918]
-position = Vector2(0, 96)
-
-[node name="Label" type="Label" parent="UI/TerraceOffset" unique_id=468393161]
-offset_right = 160.0
-offset_bottom = 32.0
-theme_override_styles/normal = SubResource("StyleBoxEmpty_5pyyr")
-text = "Terrace Offset"
-vertical_alignment = 1
-
-[node name="Value" type="CheckButton" parent="UI/TerraceOffset" unique_id=714655294]
-offset_left = 160.0
-offset_right = 320.0
-offset_bottom = 32.0
-
-[node name="SmoothTerrace" type="Node2D" parent="UI" unique_id=1159921172]
-position = Vector2(0, 64)
-
-[node name="Label" type="Label" parent="UI/SmoothTerrace" unique_id=60314052]
-offset_right = 160.0
-offset_bottom = 32.0
-theme_override_styles/normal = SubResource("StyleBoxEmpty_5pyyr")
-text = "Smooth Terrace"
-vertical_alignment = 1
-
-[node name="Value" type="CheckButton" parent="UI/SmoothTerrace" unique_id=814159620]
-offset_left = 160.0
-offset_right = 320.0
-offset_bottom = 32.0
-
 [node name="Seed" type="Node2D" parent="UI" unique_id=1553795779]
 
 [node name="Label" type="Label" parent="UI/Seed" unique_id=708347554]
@@ -114,6 +84,68 @@ text = "Elevation Bias"
 vertical_alignment = 1
 
 [node name="Value" type="HSlider" parent="UI/ElevationBias" unique_id=2058387482]
+offset_left = 160.0
+offset_right = 320.0
+offset_bottom = 31.0
+max_value = 1.0
+step = 0.01
+
+[node name="SmoothTerrace" type="Node2D" parent="UI" unique_id=1159921172]
+position = Vector2(0, 64)
+
+[node name="Label" type="Label" parent="UI/SmoothTerrace" unique_id=60314052]
+offset_right = 160.0
+offset_bottom = 32.0
+theme_override_styles/normal = SubResource("StyleBoxEmpty_5pyyr")
+text = "Smooth Terrace"
+vertical_alignment = 1
+
+[node name="Value" type="CheckButton" parent="UI/SmoothTerrace" unique_id=814159620]
+offset_left = 160.0
+offset_right = 320.0
+offset_bottom = 32.0
+
+[node name="TerraceOffset" type="Node2D" parent="UI" unique_id=318192918]
+position = Vector2(0, 96)
+
+[node name="Label" type="Label" parent="UI/TerraceOffset" unique_id=468393161]
+offset_right = 160.0
+offset_bottom = 32.0
+theme_override_styles/normal = SubResource("StyleBoxEmpty_5pyyr")
+text = "Terrace Offset"
+vertical_alignment = 1
+
+[node name="Value" type="CheckButton" parent="UI/TerraceOffset" unique_id=714655294]
+offset_left = 160.0
+offset_right = 320.0
+offset_bottom = 32.0
+
+[node name="GenerateOcean" type="Node2D" parent="UI" unique_id=1681705539]
+position = Vector2(0, 128)
+
+[node name="Label" type="Label" parent="UI/GenerateOcean" unique_id=1647715323]
+offset_right = 160.0
+offset_bottom = 32.0
+theme_override_styles/normal = SubResource("StyleBoxEmpty_5pyyr")
+text = "Generate Ocean"
+vertical_alignment = 1
+
+[node name="Value" type="CheckButton" parent="UI/GenerateOcean" unique_id=1384815284]
+offset_left = 160.0
+offset_right = 320.0
+offset_bottom = 32.0
+
+[node name="OceanBias" type="Node2D" parent="UI" unique_id=72490947]
+position = Vector2(0, 160)
+
+[node name="Label" type="Label" parent="UI/OceanBias" unique_id=43665005]
+offset_right = 160.0
+offset_bottom = 32.0
+theme_override_styles/normal = SubResource("StyleBoxEmpty_5pyyr")
+text = "Ocean Bias"
+vertical_alignment = 1
+
+[node name="Value" type="HSlider" parent="UI/OceanBias" unique_id=200309850]
 offset_left = 160.0
 offset_right = 320.0
 offset_bottom = 31.0
