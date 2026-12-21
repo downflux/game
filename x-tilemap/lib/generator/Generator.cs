@@ -33,6 +33,12 @@ public struct Config
 
   public ulong Seed = 0;
 
+  /// <summary>
+  /// TerrainElevationBias represents the preference for low or high terraces
+  /// during terrace generation. This is a normalized value in the closed
+  /// interval [0, 1]. A lower value will generate lower terraces more
+  /// frequently.
+  /// </summary>
   public float TerrainElevationBias = 0.5f;
 
   /// <summary>
@@ -55,7 +61,13 @@ public struct Config
 /// </summary>
 public class Terrain
 {
-  private static int elevation_steepness = 3;
+  /// <summary>
+  /// k_elevation_bias_weight is a constant used to control the strength of the
+  /// elevation bias. This value is used tocontrol how responsive the terracing
+  /// generation is affected by the bias. Values are within the open interval
+  /// (0, inf), but sensible values should be within (1, 10].
+  /// </summary>
+  private static readonly float k_elevation_bias_weight = 3f;
   private readonly Godot.RandomNumberGenerator random = new();
   private readonly Godot.FastNoiseLite ocean_noise = new();
   private readonly Godot.FastNoiseLite terrace_noise = new();
@@ -147,7 +159,7 @@ public class Terrain
       float tn = this.terrace_noise.GetNoise2D(ti.Position.X, ti.Position.Y);
       float normalized_tn = Godot.Mathf.InverseLerp(-1, 1, tn);
       float p = Godot.Mathf.Pow(
-        Generator.Terrain.elevation_steepness,
+        Generator.Terrain.k_elevation_bias_weight,
         Math.Abs(elevation_bias));
 
       if (c.TerrainElevationBias > 0.5f)
