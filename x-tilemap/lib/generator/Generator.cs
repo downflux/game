@@ -11,6 +11,7 @@ public enum Features
 {
   FEATURE_NONE = 0,
   FEATURE_TERRACE_SMOOTHING = 1 << 1,
+  FEATURE_TERRACE_OFFSET = 1 << 2,
 }
 
 /// <summary>
@@ -45,7 +46,9 @@ public struct Config
   /// Optional features of the map generation flow. All features should be on
   /// by default. Turning off features is useful for debugging.
   /// </summary>
-  public Features Features = Features.FEATURE_TERRACE_SMOOTHING;
+  public Features Features =
+    Features.FEATURE_TERRACE_SMOOTHING |
+    Features.FEATURE_TERRACE_OFFSET;
 
   public Config()
   {
@@ -93,7 +96,11 @@ public class Terrain
 
     this.SetTerrace(m, c);
     this.SetCliffDistance(m, c);
-    this.SetOffset(m, c);
+
+    if (c.Features.HasFlag(Features.FEATURE_TERRACE_OFFSET))
+    {
+      this.SetOffset(m, c);
+    }
   }
 
   // Smooth out jagged extrusions from the main mass of terraces. We want to

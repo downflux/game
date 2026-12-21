@@ -20,7 +20,8 @@ public partial class UI : Node2D
 				Seed = (ulong)this.GetNode<Godot.SpinBox>("Seed/Value").Value,
 				TerrainElevationBias = (float)this.GetNode<Godot.HSlider>("ElevationBias/Value").Value,
 				Features = Lib.Generator.Features.FEATURE_NONE | (
-					this.GetNode<Godot.CheckButton>("SmoothTerrace/Value").ButtonPressed ? Lib.Generator.Features.FEATURE_TERRACE_SMOOTHING : Lib.Generator.Features.FEATURE_NONE),
+					this.GetNode<Godot.CheckButton>("SmoothTerrace/Value").ButtonPressed ? Lib.Generator.Features.FEATURE_TERRACE_SMOOTHING : Lib.Generator.Features.FEATURE_NONE) | (
+					this.GetNode<Godot.CheckButton>("TerraceOffset/Value").ButtonPressed ? Lib.Generator.Features.FEATURE_TERRACE_OFFSET : Lib.Generator.Features.FEATURE_NONE),
 			};
 		}
 		set
@@ -32,6 +33,7 @@ public partial class UI : Node2D
 			this.GetNode<Godot.SpinBox>("Seed/Value").Value = value.Seed;
 			this.GetNode<Godot.HSlider>("ElevationBias/Value").Value = value.TerrainElevationBias;
 			this.GetNode<Godot.CheckButton>("SmoothTerrace/Value").ButtonPressed = value.Features.HasFlag(Lib.Generator.Features.FEATURE_TERRACE_SMOOTHING);
+			this.GetNode<Godot.CheckButton>("TerraceOffset/Value").ButtonPressed = value.Features.HasFlag(Lib.Generator.Features.FEATURE_TERRACE_OFFSET);
 		}
 	}
 
@@ -42,5 +44,6 @@ public partial class UI : Node2D
 		this.GetNode<Godot.SpinBox>("Seed/Value").ValueChanged += _v => this.IsChangedEventHandler?.Invoke(this, this.Config);
 		this.GetNode<Godot.HSlider>("ElevationBias/Value").ValueChanged += _v => this.IsChangedEventHandler?.Invoke(this, this.Config);
 		this.GetNode<Godot.CheckButton>("SmoothTerrace/Value").Toggled += _v => this.IsChangedEventHandler?.Invoke(this, this.Config);
+		this.GetNode<Godot.CheckButton>("TerraceOffset/Value").Toggled += _v => this.IsChangedEventHandler?.Invoke(this, this.Config);
 	}
 }

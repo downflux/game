@@ -51,11 +51,26 @@ script = ExtResource("1_ip55s")
 [node name="Map" type="TileMapLayer" parent="." unique_id=1212822066]
 tile_set = SubResource("TileSet_xaqmg")
 script = ExtResource("3_ip55s")
-Dimension = Vector2i(71, 40)
+Dimension = Vector2i(50, 40)
 
 [node name="UI" type="Node2D" parent="." unique_id=1741094593]
 position = Vector2(832, 0)
 script = ExtResource("4_f38kl")
+
+[node name="TerraceOffset" type="Node2D" parent="UI" unique_id=318192918]
+position = Vector2(0, 96)
+
+[node name="Label" type="Label" parent="UI/TerraceOffset" unique_id=468393161]
+offset_right = 160.0
+offset_bottom = 32.0
+theme_override_styles/normal = SubResource("StyleBoxEmpty_5pyyr")
+text = "Terrace Offset"
+vertical_alignment = 1
+
+[node name="Value" type="CheckButton" parent="UI/TerraceOffset" unique_id=714655294]
+offset_left = 160.0
+offset_right = 320.0
+offset_bottom = 32.0
 
 [node name="SmoothTerrace" type="Node2D" parent="UI" unique_id=1159921172]
 position = Vector2(0, 64)
