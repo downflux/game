@@ -10,6 +10,7 @@ public partial class Debug : Node2D
 	{
 		// TODO(minkezhang): Hook up to signal instead.
 		this.GetNode<Label>("Seed").Text = String.Format("Seed: {0}", GetNode<View.DebugMap.Map>("Map").Seed);
+		this.GetNode<View.DebugMap.UI>("UI").IsChangedEventHandler += (sender, c) => Refresh(0);
 	}
 
 	public void Refresh(ulong seed)

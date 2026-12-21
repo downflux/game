@@ -5,6 +5,17 @@ namespace DF.X.TileMap.View.DebugMap;
 
 public partial class Map : TileMapLayer
 {
+	[ExportGroup("Features", "Feature")]
+	[Export]
+	public bool FeatureTerrainSmoothing = new Lib.Generator.Config().Features.HasFlag(Lib.Generator.Features.FEATURE_TERRACE_SMOOTHING);
+
+	[ExportGroup("Weights", "Weight")]
+	[Export]
+	public float WeightTerrainLowElevation = new Lib.Generator.Config().TerrainLowElevationWeighting;
+
+	[Export]
+	public float WeightTerrainHighElevationCutoff = new Lib.Generator.Config().TerrainHighElevationCutoff;
+
 	[Export]
 	public ulong Seed;
 
@@ -13,12 +24,26 @@ public partial class Map : TileMapLayer
 
 	private Model.Map map;
 	private Lib.Generator.Terrain terrain_generator;
+	private Lib.Generator.Config config;
+
+	private void SetConfig()
+	{
+		Lib.Generator.Config c = new Lib.Generator.Config
+		{
+			TerrainLowElevationWeighting = 1.6f,  // this.WeightTerrainLowElevation,
+			TerrainHighElevationCutoff = 0.85f,  // this.WeightTerrainHighElevationCutoff,
+			Features = Lib.Generator.Features.FEATURE_NONE | (
+				this.FeatureTerrainSmoothing ? Lib.Generator.Features.FEATURE_TERRACE_SMOOTHING : Lib.Generator.Features.FEATURE_NONE),
+		};
+		this.config = c;
+	}
 
 	// Called when the node enters the scene tree for the first time.
 	public override void _Ready()
 	{
+		this.SetConfig();
 		this.map = new(this.Dimension);
-		this.terrain_generator = new(this.Seed, new Lib.Generator.Config { });
+		this.terrain_generator = new(this.Seed, this.config);
 		this.Generate(this.Seed);
 	}
 

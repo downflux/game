@@ -1,24 +1,45 @@
 using System;
 using System.Collections.Generic;
+using System.Dynamic;
 using System.Linq;
 using Godot;
 
 namespace DF.X.TileMap.Lib.Generator;
 
+[Flags]
+public enum Features
+{
+  FEATURE_NONE = 0,
+  FEATURE_TERRACE_SMOOTHING = 1 << 1,
+}
+
+/// <summary>
+/// TODO(minkezhang): Normalize all weights / cutoffs to [0, 1].
+/// 
+/// Properties marked readonly are due to rendering limitations. The included
+/// spritesheet  
+/// </summary>
 public struct Config
 {
-  public int TerrainNTerraces = 4;
-  public float TerrainLowElevationWeighting = 1.6f;
+  public readonly int TerrainNTerraces = 4;
 
   /// <summary>
   /// TerrainMaxTerraceVariation represents the maximum relative elevation
   /// change with respect to a terrace. Setting to <c>2</c> means the height
   /// delta is in the closed interval <c>[-2, 2]</c>.
   /// </summary>
-  public int TerrainMaxTerraceVariation = 2;
-  public int TerrainTerraceElevation = 5;
+  public readonly int TerrainMaxTerraceVariation = 2;
+  public readonly int TerrainTerraceElevation = 5;
 
-  internal float TerrainHighElevationCutoff = 0.85f;
+  public float TerrainLowElevationWeighting = 1.6f;
+
+  public float TerrainHighElevationCutoff = 0.85f;
+
+  /// <summary>
+  /// Optional features of the map generation flow. All features should be on
+  /// by default. Turning off features is useful for debugging.
+  /// </summary>
+  public Features Features = Features.FEATURE_TERRACE_SMOOTHING;
 
   public Config()
   {
@@ -27,7 +48,7 @@ public struct Config
 
 /// <summary>
 /// Terrain encapsulates all logic needed to create a <see cref="Model.Map"/>
-/// object with smooth and consistent terrain.
+/// object with smooth and continuous terrain.
 /// 
 /// Creating e.g. resource fields, buildings, and bridges are not in-scope
 /// for this generator.
@@ -75,39 +96,17 @@ public class Terrain
     this.SetOffset(m);
   }
 
-  /// <summary>
-  /// SetTerrace will set the map terrace levals. All cells after calling this
-  /// function will have a non-null terrace value.
-  /// </summary>
-  private void SetTerrace(Model.Map m)
+  // Smooth out jagged extrusions from the main mass of terraces. We want to
+  // deterministically avoid e.g.
+  //
+  //   x
+  // xxxx
+  //
+  // terraces; we'll use a neighbor average to smooth out these cells using
+  // a threshold box filter.
+  private void SmoothTerrace(Model.Map m)
   {
-    foreach (Model.TerrainInfo ti in Model.Terrain.ForEach(m.Terrain()))
-    {
-      float tn = this.terrace_noise.GetNoise2D(ti.Position.X, ti.Position.Y);
-      m.Terrain().Set(
-        ti.Position,
-        (int)Godot.Mathf.Clamp(
-          Math.Floor(
-            Math.Pow(
-                Godot.Mathf.InverseLerp(
-                  -1,
-                  this.config.TerrainHighElevationCutoff,
-                  tn),
-              this.config.TerrainLowElevationWeighting
-            ) * this.config.TerrainNTerraces),
-          0, this.config.TerrainNTerraces - 1),
-        ti.CliffDistance,
-        ti.Offset);
-    }
-
-    // Smooth out jagged extrusions from the main mass of terraces. We want to
-    // deterministically avoid e.g.
-    //
-    //   x
-    // xxxx
-    //
-    // terraces; we'll use a neighbor average to smooth out these cells using
-    // a threshold box filter. Because the box filter smooths out cells
+    // Because the box filter smooths out cells
     // iteratively, we need to run this operation until the total output is
     // stable.
     bool changed = false;
@@ -143,6 +142,37 @@ public class Terrain
       }
       changed = updates.Count > 0;
     } while (changed);
+  }
+
+  /// <summary>
+  /// SetTerrace will set the map terrace levals. All cells after calling this
+  /// function will have a non-null terrace value.
+  /// </summary>
+  private void SetTerrace(Model.Map m)
+  {
+    foreach (Model.TerrainInfo ti in Model.Terrain.ForEach(m.Terrain()))
+    {
+      float tn = this.terrace_noise.GetNoise2D(ti.Position.X, ti.Position.Y);
+      m.Terrain().Set(
+        ti.Position,
+        (int)Godot.Mathf.Clamp(
+          Math.Floor(
+            Math.Pow(
+                Godot.Mathf.InverseLerp(
+                  -1,
+                  this.config.TerrainHighElevationCutoff,
+                  tn),
+              this.config.TerrainLowElevationWeighting
+            ) * this.config.TerrainNTerraces),
+          0, this.config.TerrainNTerraces - 1),
+        ti.CliffDistance,
+        ti.Offset);
+    }
+
+    if (this.config.Features.HasFlag(Features.FEATURE_TERRACE_SMOOTHING))
+    {
+      this.SmoothTerrace(m);
+    }
   }
 
   /// <summary>
