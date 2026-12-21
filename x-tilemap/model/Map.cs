@@ -42,12 +42,6 @@ public struct TerrainInfo
   public int? Offset { get; internal set; }
 
   /// <summary>
-  /// Real represents if the cell actually exists or is a "pseudo"-cell outside
-  /// the bounds of the map.
-  /// </summary>
-  public bool Real { get; internal set; } = true;
-
-  /// <summary>
   /// We will treat position as the same rendered order, i.e. positive y values
   /// are oriented south.
   /// </summary>
@@ -110,22 +104,12 @@ public class Terrain
         {
           continue;
         }
+        // OOB
         if (p.X + i < 0 || p.X + i >= source.D.X || p.Y + j < 0 || p.Y + j >= source.D.Y)
         {
-          TerrainInfo reference = source.Get(new(Math.Clamp(p.X + i, 0, source.D.X - 1), Math.Clamp(p.Y + j, 0, source.D.Y - 1)));
-          yield return new TerrainInfo
-          {
-            Position = p,
-            Terrace = reference.Terrace,
-            CliffDistance = reference.CliffDistance,
-            Offset = reference.Offset,
-            Real = false,
-          };
+          continue;
         }
-        else
-        {
-          yield return source.Get(new Godot.Vector2I(p.X + i, p.Y + j));
-        }
+        yield return source.Get(new Godot.Vector2I(p.X + i, p.Y + j));
       }
     }
   }

@@ -116,52 +116,52 @@ public class Terrain
     }
   }
 
-  // Smooth out jagged extrusions from the main mass of terraces. We want to
-  // deterministically avoid e.g.
-  //
-  //   x
-  // xxxx
-  //
-  // terraces; we'll use a neighbor average to smooth out these cells using
-  // a threshold box filter.
+  /// <summary>
+  /// SmoothTerrace removes jagged extrusions from the main mass of terraces.
+  /// We want to deterministically avoid e.g.
+  ///
+  /// <code>
+  ///     x
+  ///   xxxx
+  /// </code>
+  ///
+  /// terraces; we'll use a neighbor average to smooth out these cells using
+  /// a weighted mode filter.
+  ///
+  /// The filter works by checking each cell and replacing the terrace value
+  /// with the most commonly-occurring terrace value of its neighbors. This
+  /// allows for smoothing out terrace values on the boundary of three or more
+  /// terraces.
+  /// </summary>
   private void SmoothTerrace(Model.Map m, Config c)
   {
-    // Because the box filter smooths out cells
-    // iteratively, we need to run this operation until the total output is
-    // stable.
+    // Because the filter smooths out cells iteratively, we need to run this
+    // operation until the output is stable.
     bool changed = false;
     do
     {
       changed = false;
       foreach (Model.TerrainInfo ti in Model.Terrain.ForEach(m.Terrain()))
       {
-        int n_neighbors = 0;
-        Dictionary<int, int> counts = new();
+        SortedDictionary<int, int> weights = new();
         foreach (Model.TerrainInfo n in Model.Terrain.ForEachNeighbor(m.Terrain(), ti.Position))
         {
-          if (!n.Real)
-          {
-            continue;
-          }
-          n_neighbors += 1;
+          int d = ti.Position.DistanceSquaredTo(n.Position) == 1 ? 2 : 1;
 
-          if (!counts.ContainsKey(n.Terrace.Value))
+          if (!weights.ContainsKey(n.Terrace.Value))
           {
-            counts[n.Terrace.Value] = 0;
+            weights[n.Terrace.Value] = 0;
           }
-          counts[n.Terrace.Value]++;
+          weights[n.Terrace.Value] += d;
         }
 
-        if (!counts.ContainsKey(ti.Terrace.Value) || counts[ti.Terrace.Value] * 2 < n_neighbors)
+        KeyValuePair<int, int> max = weights.MaxBy(k => k.Value);
+        if (!weights.ContainsKey(ti.Terrace.Value) || weights[ti.Terrace.Value] < max.Value)
         {
-          KeyValuePair<int, int> max = counts.MaxBy(k => k.Value);
-          if (max.Value * 2 > n_neighbors)
-          {
-            // Modify neighbors in-place; modifying in batches can cause
-            // oscillatory behavior.
-            m.Terrain().Set(ti.Position, max.Key, ti.CliffDistance, ti.Offset);
-            changed = true;
-          }
+          // Modify neighbors in-place; modifying in batches can cause
+          // oscillatory behavior.
+          m.Terrain().Set(ti.Position, max.Key, ti.CliffDistance, ti.Offset);
+          changed = true;
         }
       }
     } while (changed);
@@ -235,7 +235,9 @@ public class Terrain
           normalized_on * 2),
         0, 1);
 
-      if (terrace == 0 && ti.Terrace < 2)
+      // Emulate "flooding" the lowest tier with water. This means that there
+      // may be mult-terrace jumps in the elevation between t = 0 and t = 2.
+      if (terrace == 0 && ti.Terrace == 1)
       {
         m.Terrain().Set(ti.Position, terrace, ti.CliffDistance, ti.Offset);
       }
@@ -304,10 +306,6 @@ public class Terrain
       bool is_cliff = false;
       foreach (Model.TerrainInfo n in Model.Terrain.ForEachNeighbor(m.Terrain(), ti.Position))
       {
-        if (!n.Real)
-        {
-          continue;
-        }
         is_cliff |= ti.Terrace != n.Terrace;
       }
 
@@ -334,10 +332,6 @@ public class Terrain
       // cliff, and there is no need to update the cell in later passes. 
       foreach (Model.TerrainInfo n in Model.Terrain.ForEachNeighbor(m.Terrain(), p))
       {
-        if (!n.Real)
-        {
-          continue;
-        }
         if (ti.Terrace == n.Terrace && n.CliffDistance == null)
         {
           open.Enqueue(n.Position);
