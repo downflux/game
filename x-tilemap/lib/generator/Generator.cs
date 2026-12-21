@@ -31,6 +31,8 @@ public struct Config
   public readonly int TerrainMaxTerraceVariation = 2;
   public readonly int TerrainTerraceElevation = 5;
 
+  public ulong Seed = 0;
+
   public float TerrainLowElevationWeighting = 1.6f;
 
   public float TerrainHighElevationCutoff = 0.85f;
@@ -55,19 +57,13 @@ public struct Config
 /// </summary>
 public class Terrain
 {
-  private Config config;
-
-  private ulong seed;
   private readonly Godot.RandomNumberGenerator random = new();
   private readonly Godot.FastNoiseLite ocean_noise = new();
   private readonly Godot.FastNoiseLite terrace_noise = new();
   private readonly Godot.FastNoiseLite offset_noise = new();
 
-  public Terrain(ulong s, Config c)
+  public Terrain()
   {
-    this.config = c;
-    this.SetSeed(s);
-
     this.terrace_noise.NoiseType = Godot.FastNoiseLite.NoiseTypeEnum.SimplexSmooth;
 
     this.offset_noise.NoiseType = Godot.FastNoiseLite.NoiseTypeEnum.Perlin;
@@ -77,23 +73,16 @@ public class Terrain
     this.offset_noise.FractalWeightedStrength = 0.75f;
   }
 
-  public ulong GetSeed() => this.seed;
-  public void SetSeed(ulong s)
+  public void Generate(Model.Map m, Config c)
   {
-    this.seed = s;
-    this.random.Seed = s;
+    this.random.Seed = c.Seed;
     this.ocean_noise.Seed = (int)this.random.Randi();
     this.terrace_noise.Seed = (int)this.random.Randi();
     this.offset_noise.Seed = (int)this.random.Randi();
-  }
 
-  public void Generate(Model.Map m, ulong s)
-  {
-    this.SetSeed(s);
-
-    this.SetTerrace(m);
-    this.SetCliffDistance(m);
-    this.SetOffset(m);
+    this.SetTerrace(m, c);
+    this.SetCliffDistance(m, c);
+    this.SetOffset(m, c);
   }
 
   // Smooth out jagged extrusions from the main mass of terraces. We want to
@@ -104,7 +93,7 @@ public class Terrain
   //
   // terraces; we'll use a neighbor average to smooth out these cells using
   // a threshold box filter.
-  private void SmoothTerrace(Model.Map m)
+  private void SmoothTerrace(Model.Map m, Config c)
   {
     // Because the box filter smooths out cells
     // iteratively, we need to run this operation until the total output is
@@ -112,13 +101,19 @@ public class Terrain
     bool changed = false;
     do
     {
-      List<(Godot.Vector2I p, int? t, int? d, int? o)> updates = [];
-
+      changed = false;
       foreach (Model.TerrainInfo ti in Model.Terrain.ForEach(m.Terrain()))
       {
+        int n_neighbors = 0;
         Dictionary<int, int> counts = new();
         foreach (Model.TerrainInfo n in Model.Terrain.ForEachNeighbor(m.Terrain(), ti.Position))
         {
+          if (!n.Real)
+          {
+            continue;
+          }
+          n_neighbors += 1;
+
           if (!counts.ContainsKey(n.Terrace.Value))
           {
             counts[n.Terrace.Value] = 0;
@@ -126,21 +121,18 @@ public class Terrain
           counts[n.Terrace.Value]++;
         }
 
-        if (!counts.ContainsKey(ti.Terrace.Value) || counts[ti.Terrace.Value] <= 3)
+        if (!counts.ContainsKey(ti.Terrace.Value) || counts[ti.Terrace.Value] * 2 < n_neighbors)
         {
           KeyValuePair<int, int> max = counts.MaxBy(k => k.Value);
-          if (max.Value >= 5)
+          if (max.Value * 2 > n_neighbors)
           {
-            updates.Add((ti.Position, max.Key, ti.CliffDistance, ti.Offset));
+            // Modify neighbors in-place; modifying in batches can cause
+            // oscillatory behavior.
+            m.Terrain().Set(ti.Position, max.Key, ti.CliffDistance, ti.Offset);
+            changed = true;
           }
         }
       }
-
-      foreach (var u in updates)
-      {
-        m.Terrain().Set(u.p, u.t, u.d, u.o);
-      }
-      changed = updates.Count > 0;
     } while (changed);
   }
 
@@ -148,7 +140,7 @@ public class Terrain
   /// SetTerrace will set the map terrace levals. All cells after calling this
   /// function will have a non-null terrace value.
   /// </summary>
-  private void SetTerrace(Model.Map m)
+  private void SetTerrace(Model.Map m, Config c)
   {
     foreach (Model.TerrainInfo ti in Model.Terrain.ForEach(m.Terrain()))
     {
@@ -160,18 +152,18 @@ public class Terrain
             Math.Pow(
                 Godot.Mathf.InverseLerp(
                   -1,
-                  this.config.TerrainHighElevationCutoff,
+                  c.TerrainHighElevationCutoff,
                   tn),
-              this.config.TerrainLowElevationWeighting
-            ) * this.config.TerrainNTerraces),
-          0, this.config.TerrainNTerraces - 1),
+              c.TerrainLowElevationWeighting
+            ) * c.TerrainNTerraces),
+          0, c.TerrainNTerraces - 1),
         ti.CliffDistance,
         ti.Offset);
     }
 
-    if (this.config.Features.HasFlag(Features.FEATURE_TERRACE_SMOOTHING))
+    if (c.Features.HasFlag(Features.FEATURE_TERRACE_SMOOTHING))
     {
-      this.SmoothTerrace(m);
+      this.SmoothTerrace(m, c);
     }
   }
 
@@ -186,7 +178,7 @@ public class Terrain
   /// all cells have a non-null offset value.
   /// </summary>
   /// <param name="m"></param>
-  private void SetOffset(Model.Map m)
+  private void SetOffset(Model.Map m, Config c)
   {
     // Set initial height levels based if the cells are not too close to cliff
     // edge.
@@ -200,10 +192,10 @@ public class Terrain
           Godot.Mathf.InverseLerp(
             -0.5,
             0.5,
-            hn) * (2 * this.config.TerrainMaxTerraceVariation + 1)),
+            hn) * (2 * c.TerrainMaxTerraceVariation + 1)),
         0,
-        2 * this.config.TerrainMaxTerraceVariation
-      ) - this.config.TerrainMaxTerraceVariation;
+        2 * c.TerrainMaxTerraceVariation
+      ) - c.TerrainMaxTerraceVariation;
 
       int? h = null;
 
@@ -227,7 +219,7 @@ public class Terrain
   /// same terrace level. All cells after calling this function will have a
   /// non-null terrace value.
   /// </summary>
-  private void SetCliffDistance(Model.Map m)
+  private void SetCliffDistance(Model.Map m, Config c)
   {
     Queue<Godot.Vector2I> open = new();
 

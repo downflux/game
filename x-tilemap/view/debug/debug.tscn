@@ -53,10 +53,6 @@ tile_set = SubResource("TileSet_xaqmg")
 script = ExtResource("3_ip55s")
 Dimension = Vector2i(71, 40)
 
-[node name="Seed" type="Label" parent="." unique_id=2071371426]
-offset_right = 40.0
-offset_bottom = 23.0
-
 [node name="UI" type="Node2D" parent="." unique_id=1741094593]
 position = Vector2(832, 0)
 script = ExtResource("4_f38kl")
