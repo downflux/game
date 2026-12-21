@@ -33,9 +33,7 @@ public struct Config
 
   public ulong Seed = 0;
 
-  public float TerrainLowElevationWeighting = 1.6f;
-
-  public float TerrainHighElevationCutoff = 0.85f;
+  public float TerrainElevationBias = 0.5f;
 
   /// <summary>
   /// Optional features of the map generation flow. All features should be on
@@ -57,6 +55,7 @@ public struct Config
 /// </summary>
 public class Terrain
 {
+  private static int elevation_steepness = 3;
   private readonly Godot.RandomNumberGenerator random = new();
   private readonly Godot.FastNoiseLite ocean_noise = new();
   private readonly Godot.FastNoiseLite terrace_noise = new();
@@ -144,18 +143,26 @@ public class Terrain
   {
     foreach (Model.TerrainInfo ti in Model.Terrain.ForEach(m.Terrain()))
     {
+      float elevation_bias = Godot.Mathf.Lerp(-1, 1, c.TerrainElevationBias);
       float tn = this.terrace_noise.GetNoise2D(ti.Position.X, ti.Position.Y);
+      float normalized_tn = Godot.Mathf.InverseLerp(-1, 1, tn);
+      float p = Godot.Mathf.Pow(
+        Generator.Terrain.elevation_steepness,
+        Math.Abs(elevation_bias));
+
+      if (c.TerrainElevationBias > 0.5f)
+      {
+        normalized_tn = 1 - Godot.Mathf.Pow(1 - normalized_tn, p);
+      }
+      else if (c.TerrainElevationBias < 0.5f)
+      {
+        normalized_tn = Godot.Mathf.Pow(normalized_tn, p);
+      }
       m.Terrain().Set(
         ti.Position,
         (int)Godot.Mathf.Clamp(
           Math.Floor(
-            Math.Pow(
-                Godot.Mathf.InverseLerp(
-                  -1,
-                  c.TerrainHighElevationCutoff,
-                  tn),
-              c.TerrainLowElevationWeighting
-            ) * c.TerrainNTerraces),
+            normalized_tn * c.TerrainNTerraces),
           0, c.TerrainNTerraces - 1),
         ti.CliffDistance,
         ti.Offset);
