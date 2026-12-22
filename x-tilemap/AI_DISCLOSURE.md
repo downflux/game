@@ -40,6 +40,16 @@ the space? What canonical approaches to this problem exist?
 > I would use polygon approximation (Ramer–Douglas–Peucker) to find straight cliff
 > segments, combined with a 2D Signed Distance Field (SDF) to validate clearance.
 > [...]
+
+
+What if I want to do the same, but for terraces that wrap around a corner? See
+${IMAGE}. [...]
+
+> To handle curved or corner-wrapping terraces [...] I would switch from line-segment
+> detection to discrete curvature analysis paired with radial raycasting on your
+> distance field. Instead of looking for flat segments, you are looking for convex
+> corners on the terrace boundary where the cliff turns roughly 90°, and then
+> projecting a wedge-shaped ramp outward.
 ```
 
 ```
