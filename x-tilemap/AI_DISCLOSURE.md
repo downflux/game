@@ -28,12 +28,18 @@ different heights. I want to create transitions between the orange and green
 terraces. I am considering breaking up the transitions into three parts -- two
 "sides" of a ramp which will be pregenerated and locked at specific heights, and
 a middle region which will be filled with a flood algorithm to smoothly
-transition between the heights of the remaining mutable cells. What canonical
-approaches to this problem exist?
+transition between the heights of the remaining mutable cells.
 
-> To implement procedural ramps that blend seamlessly between terraces, I would
-> use Wave Function Collapse (WFC) combined with a Dijkstra/Breadth-First Search
-> (BFS) distance field to interpolate the height deltas. [...]
+I would like to add a ramp if a terrace has a clearly defined horizontal or
+vertical line, with some allowance for slight bowing on either side of the
+segment. I want to **reject** a line if the ramps will collide with another
+terrace (e.g. in a "valley"). How can I both detect candidate line segments on the
+upper terrace **and** detect when there is not enough room to put the ramp into
+the space? What canonical approaches to this problem exist?
+
+> I would use polygon approximation (Ramer–Douglas–Peucker) to find straight cliff
+> segments, combined with a 2D Signed Distance Field (SDF) to validate clearance.
+> [...]
 ```
 
 ```
