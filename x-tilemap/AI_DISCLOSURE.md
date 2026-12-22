@@ -9,7 +9,8 @@ scope: |
 last-updated: 2026-12-21
 ---
 
-# AI Disclosure
+AI Disclosure
+----
 
 This repository follows the [ai-disclosure
 convention](https://github.com/ggfevans/ai-disclosure). See per-file headers for
@@ -36,7 +37,8 @@ approaches to this problem exist?
 
 ```
 Consider ${IMAGE}. This 2D grid has some burrs and divots that I want to smooth
-out. What are some ways that I can approach this problem?
+out. What are some ways that I can approach this problem? Would a box blur
+algorithm be appropriate?
 
-> [...] Consider Cellular Automata (mode filter) [...]
+> [...] Consider Cellular Automata (mode filter) instead [...]
 ```
