@@ -5,7 +5,8 @@ models-used:
 providers:
   - Google
 scope: |
-  Code is authored by human(s). AI is used for consultation.
+  Code, comments, and Markdown files are authored by human(s). AI was used for
+  consultation (e.g. in the form of Google searches).
 last-updated: 2026-12-21
 ---
 
