@@ -5,11 +5,13 @@ models-used:
 providers:
   - Google
 scope: |
-  Code is authored by human(s). AI is used for consultation.
+  Code, comments, and Markdown files are authored by human(s). AI was used for
+  consultation (e.g. in the form of Google searches).
 last-updated: 2026-12-21
 ---
 
-# AI Disclosure
+AI Disclosure
+----
 
 This repository follows the [ai-disclosure
 convention](https://github.com/ggfevans/ai-disclosure). See per-file headers for
@@ -26,17 +28,34 @@ different heights. I want to create transitions between the orange and green
 terraces. I am considering breaking up the transitions into three parts -- two
 "sides" of a ramp which will be pregenerated and locked at specific heights, and
 a middle region which will be filled with a flood algorithm to smoothly
-transition between the heights of the remaining mutable cells. What canonical
-approaches to this problem exist?
+transition between the heights of the remaining mutable cells.
 
-> To implement procedural ramps that blend seamlessly between terraces, I would
-> use Wave Function Collapse (WFC) combined with a Dijkstra/Breadth-First Search
-> (BFS) distance field to interpolate the height deltas. [...]
+I would like to add a ramp if a terrace has a clearly defined horizontal or
+vertical line, with some allowance for slight bowing on either side of the
+segment. I want to **reject** a line if the ramps will collide with another
+terrace (e.g. in a "valley"). How can I both detect candidate line segments on the
+upper terrace **and** detect when there is not enough room to put the ramp into
+the space? What canonical approaches to this problem exist?
+
+> I would use polygon approximation (Ramer–Douglas–Peucker) to find straight cliff
+> segments, combined with a 2D Signed Distance Field (SDF) to validate clearance.
+> [...]
+
+
+What if I want to do the same, but for terraces that wrap around a corner? See
+${IMAGE}. [...]
+
+> To handle curved or corner-wrapping terraces [...] I would switch from line-segment
+> detection to discrete curvature analysis paired with radial raycasting on your
+> distance field. Instead of looking for flat segments, you are looking for convex
+> corners on the terrace boundary where the cliff turns roughly 90°, and then
+> projecting a wedge-shaped ramp outward.
 ```
 
 ```
 Consider ${IMAGE}. This 2D grid has some burrs and divots that I want to smooth
-out. What are some ways that I can approach this problem?
+out. What are some ways that I can approach this problem? Would a box blur
+algorithm be appropriate?
 
-> [...] Consider Cellular Automata (mode filter) [...]
+> [...] Consider Cellular Automata (mode filter) instead [...]
 ```
