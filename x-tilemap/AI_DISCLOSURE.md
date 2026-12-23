@@ -39,9 +39,9 @@ representative example of the ways in which AI has been used.
 > the space? What canonical approaches to this problem exist?
 
 ```
-> I would use polygon approximation (Ramer–Douglas–Peucker) to find straight cliff
-> segments, combined with a 2D Signed Distance Field (SDF) to validate clearance.
-> [...]
+I would use polygon approximation (Ramer–Douglas–Peucker) to find straight cliff
+segments, combined with a 2D Signed Distance Field (SDF) to validate clearance.
+[...]
 ```
 
 > What if I want to do the same, but for terraces that wrap around a corner? See
