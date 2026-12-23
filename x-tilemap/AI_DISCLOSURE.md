@@ -6,7 +6,7 @@ providers:
   - Google
 scope: |
   Code, comments, and Markdown files are authored by human(s). AI was used for
-  consultation (e.g. in the form of Google searches).
+  consultation (e.g. in the form of Google searches) and debugging.
 last-updated: 2026-12-21
 ---
 
@@ -58,4 +58,24 @@ out. What are some ways that I can approach this problem? Would a box blur
 algorithm be appropriate?
 
 > [...] Consider Cellular Automata (mode filter) instead [...]
+```
+
+## Debugging
+
+```
+Consider
+
+\`\`\`
+${CODE}
+\`\`\`
+
+This code runs the Radial Sweep algorithm to generate a set of contours for a
+given 2D mask. I am running a test for this code
+
+\`\`\`
+${CODE}
+\`\`\`
+
+Which is failing in an infinite loop. Can you point me to the LoC of the root
+cause?
 ```
