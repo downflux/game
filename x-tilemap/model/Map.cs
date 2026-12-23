@@ -1,25 +1,10 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Runtime.InteropServices;
+using System.Security;
 
 namespace DF.X.TileMap.Model;
-
-/// <summary>
-/// CliffFace represents the side on which the cliff is "open", i.e. the face
-/// on which passable terrain exists.
-/// </summary>
-public enum CliffFace
-{
-  FACE_NORTH,
-  FACE_EAST,
-  FACE_SOUTH,
-  FACE_WEST,
-}
-
-public struct CliffInfo
-{
-  public Godot.Vector2I Position;
-  public CliffFace Face;
-}
 
 /// <summary>
 /// TerrainInfo represents the terrain data at each cell of a game map. DownFlux
@@ -69,37 +54,76 @@ public struct TerrainInfo
 }
 
 /// <summary>
-/// DEBUG class, TODO(minkezhang): DELETE.
+/// A contour is a sequence of cells within a map. This contour will face the
+/// target of the two terrace levels, indicating how ramp structures will be
+/// oriented. A cliff ramp must be entirely contained within a single contour.
 /// </summary>
-public class Contours
+public struct ContourInfo
 {
-  private List<List<Godot.Vector2I>> contours = new();
-
-  internal void Set(List<List<Godot.Vector2I>> contours)
+  public enum Face
   {
-    this.contours = contours.Select(c => c.ToList()).ToList();
+    FACE_NONE,
+    FACE_NORTH,
+    FACE_NORTHEAST,
+    FACE_EAST,
+    FACE_SOUTHEAST,
+    FACE_SOUTH,
+    FACE_SOUTHWEST,
+    FACE_WEST,
+    FACE_NORTHWEST,
   }
 
-  public List<List<Godot.Vector2I>> Get()
-  {
-    return this.contours.Select(c => c.ToList()).ToList();
-  }
+  public int Source { get; internal set; }
+  public int Target { get; internal set; }
+  public Face Open { get; internal set; }
+  public List<Godot.Vector2I> Segment { get; internal set; } = new();
+
+  public ContourInfo() { }
 }
 
-public class Cliffs
+public class Contours
 {
-  private List<CliffInfo> cliffs;
+  private List<ContourInfo> contours = new();
+
+  internal void Set(List<ContourInfo> contours)
+  {
+    this.contours = contours.Select(c => c with { }).ToList();
+  }
+
+  public static IEnumerable<ContourInfo> ForEach(Contours source)
+  {
+    foreach (ContourInfo c in source.contours)
+    {
+      yield return c;
+    }
+  }
+
+  internal void Clear()
+  {
+    this.contours = new();
+  }
+
 }
 
 public class Terrain
 {
+  [Flags]
+  public enum ForEachNeighborFeatures
+  {
+    FEATURE_NONE = 0,
+    FEATURE_ORTHOGONAL = 1 << 1,
+    FEATURE_DIAGONAL = 1 << 2,
+    FEATURE_DEFAULT = FEATURE_NONE | FEATURE_ORTHOGONAL | FEATURE_DIAGONAL,
+  }
+
   public Godot.Vector2I D { get; internal set; }
   private TerrainInfo[,] data;
+  private Contours contours = new();
   public Terrain(Godot.Vector2I d)
   {
     this.D = d;
     this.data = new TerrainInfo[d.X, d.Y];
-    this.clear();
+    this.Clear();
   }
 
   /// <summary>
@@ -118,6 +142,11 @@ public class Terrain
     this.data[p.X, p.Y].Offset = offset;
   }
 
+  public Contours Contours()
+  {
+    return this.contours;
+  }
+
   public TerrainInfo Get(Godot.Vector2I p)
   {
     return this.data[p.X, p.Y];
@@ -134,16 +163,30 @@ public class Terrain
     }
   }
 
-  public static IEnumerable<TerrainInfo> ForEachNeighbor(Terrain source, Godot.Vector2I p)
+  public static IEnumerable<TerrainInfo> ForEachNeighbor(
+    Terrain source,
+    Godot.Vector2I p,
+    Terrain.ForEachNeighborFeatures features = Terrain.ForEachNeighborFeatures.FEATURE_DEFAULT)
   {
     for (int i = -1; i <= 1; i++)
     {
       for (int j = -1; j <= 1; j++)
       {
+        if (!features.HasFlag(ForEachNeighborFeatures.FEATURE_ORTHOGONAL) && i * i + j * j == 1)
+        {
+          continue;
+        }
+
+        if (!features.HasFlag(ForEachNeighborFeatures.FEATURE_DIAGONAL) && i * i + j * j == 2)
+        {
+          continue;
+        }
+
         if (i == 0 && j == 0)
         {
           continue;
         }
+
         // OOB
         if (p.X + i < 0 || p.X + i >= source.D.X || p.Y + j < 0 || p.Y + j >= source.D.Y)
         {
@@ -154,8 +197,9 @@ public class Terrain
     }
   }
 
-  internal void clear()
+  internal void Clear()
   {
+    this.contours.Clear();
     for (int i = 0; i < this.data.GetLength(0); i++)
     {
       for (int j = 0; j < this.data.GetLength(1); j++)
@@ -183,11 +227,6 @@ public class Map
 {
   public Terrain terrain;
 
-  /// <summary>
-  /// DEBUG TODO(minkezhang): Delete.
-  /// </summary>
-  private Contours cs = new();
-
   public Map(Godot.Vector2I d)
   {
     this.terrain = new(d);
@@ -195,11 +234,9 @@ public class Map
 
   public void Clear()
   {
-    this.terrain.clear();
+    this.terrain.Clear();
   }
 
   public Godot.Vector2I D() => this.terrain.D;
   public Terrain Terrain() => this.terrain;
-  public Contours Contours() { return this.cs; }
-
 }

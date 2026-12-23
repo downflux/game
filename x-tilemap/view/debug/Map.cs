@@ -23,6 +23,6 @@ public partial class Map : Node2D
 		this.terrain_generator.Generate(this.map, c);
 
 		this.GetNode<View.DebugMap.Terrain>("Terrain").Render(this.map);
-		this.GetNode<View.DebugMap.Indicators>("Indicators").Render(this.map);
+		this.GetNode<View.DebugMap.Contours>("Contours").Render(this.map);
 	}
 }

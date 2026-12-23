@@ -6,6 +6,8 @@ public partial class Terrain : TileMapLayer
 {
 	public void Render(Model.Map m)
 	{
+		this.Clear();
+
 		foreach (Model.TerrainInfo ti in Model.Terrain.ForEach(m.Terrain()))
 		{
 			Vector2I atlas = new(-1, ti.Terrace!.Value);

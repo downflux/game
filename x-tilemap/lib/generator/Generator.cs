@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Godot;
+using Microsoft.CodeAnalysis;
 
 namespace DF.X.TileMap.Lib.Generator;
 
@@ -87,6 +88,9 @@ public class Terrain
   /// </summary>
   private static readonly float k_elevation_bias_weight = 3f;
   private static readonly float k_ocean_bias_weight = 3f;
+
+  private static readonly int k_min_ramp_width = 5;
+
   private readonly Godot.RandomNumberGenerator random = new();
   private readonly Godot.FastNoiseLite ocean_noise = new();
   private readonly Godot.FastNoiseLite terrace_noise = new();
@@ -127,19 +131,49 @@ public class Terrain
 
   private void GenerateRamp(Model.Map m, Config c)
   {
-    bool[,] mask = new bool[m.Terrain().D.X, m.Terrain().D.Y];
+    List<Model.ContourInfo> cs = [];
 
-    int terrace = 2; // TOOD(minkezhang): Iterate.
-
-    // Implement RDP.
-    foreach (Model.TerrainInfo ti in Model.Terrain.ForEach(m.Terrain()))
+    // TODO(minkezhang): Filter by orientation as well.
+    for (int target = 0; target < c.TerrainNTerraces; target++)
     {
-      mask[ti.Position.X, ti.Position.Y] = ti.Terrace == terrace && ti.CliffDistance == 0;
+      for (int source = target + 1; source < c.TerrainNTerraces; source++)
+      {
+        bool[,] mask = new bool[m.Terrain().D.X, m.Terrain().D.Y];
+
+        foreach (Model.TerrainInfo ti in Model.Terrain.ForEach(m.Terrain()))
+        {
+          if (ti.Terrace != source || ti.CliffDistance > 0)
+          {
+            continue;
+          }
+
+          foreach (Model.TerrainInfo n in Model.Terrain.ForEachNeighbor(m.Terrain(), ti.Position, Model.Terrain.ForEachNeighborFeatures.FEATURE_ORTHOGONAL))
+          {
+            mask[ti.Position.X, ti.Position.Y] |= n.Terrace == target;
+          }
+        }
+
+        foreach (List<Godot.Vector2I> s in Lib.Algorithms.Contour.Get(mask))
+        {
+          if (s.Count < Generator.Terrain.k_min_ramp_width)
+          {
+            continue;
+          }
+          cs.Add(new Model.ContourInfo
+          {
+            Source = source,
+            Target = target,
+            Open = Model.ContourInfo.Face.FACE_NONE,
+            Segment = s,
+          });
+        }
+      }
     }
 
-    List<List<Godot.Vector2I>> contours = Lib.Algorithms.Contour.Get(mask);
-    m.Contours().Set(contours);
-    Godot.GD.Print("Generator.cs: n_contours = ", contours.Count);
+    m.Terrain().Contours().Set(cs);
+
+    // TODO(minkezhang): Implement RDP.
+    // TODO(minkezhang): Filter contours by face.
   }
 
   /// <summary>
@@ -326,17 +360,27 @@ public class Terrain
   {
     Queue<Godot.Vector2I> open = new();
 
-    // Populate the initial cliff edges.
+    // Populate the initial cliff edges. We consider a cell to be a terrace
+    // cliff if the cell has at least one orthogonal cell which is on a
+    // different terrace level.
+    //
+    // For the most part, this eliminates the "corner" cliff pattern, e.g.
+    //
+    //   x x x
+    //       x
+    //
+    // which should lead to more natural-looking terrain during the healing
+    // and cliff generation phases. These corners will still show up on the
+    // boundary of three terraces (e.g. ground, sea, and plateau).
     foreach (Model.TerrainInfo ti in Model.Terrain.ForEach(m.Terrain()))
     {
       bool is_cliff = false;
-      foreach (Model.TerrainInfo n in Model.Terrain.ForEachNeighbor(m.Terrain(), ti.Position))
+      foreach (Model.TerrainInfo n in Model.Terrain.ForEachNeighbor(
+        m.Terrain(),
+        ti.Position,
+        Model.Terrain.ForEachNeighborFeatures.FEATURE_ORTHOGONAL))
       {
-        // Orthogonal only.
-        if (n.Position.DistanceSquaredTo(ti.Position) == 1)
-        {
-          is_cliff |= ti.Terrace != n.Terrace;
-        }
+        is_cliff |= ti.Terrace != n.Terrace;
       }
 
       if (is_cliff)
