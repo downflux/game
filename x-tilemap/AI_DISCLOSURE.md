@@ -62,20 +62,20 @@ algorithm be appropriate?
 
 ## Debugging
 
-```
+````
 Consider
 
-\`\`\`
+```
 ${CODE}
-\`\`\`
+```
 
 This code runs the Radial Sweep algorithm to generate a set of contours for a
 given 2D mask. I am running a test for this code
 
-\`\`\`
+```
 ${CODE}
-\`\`\`
+```
 
 Which is failing in an infinite loop. Can you point me to the LoC of the root
 cause?
-```
+````
