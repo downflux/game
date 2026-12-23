@@ -86,5 +86,5 @@ projecting a wedge-shaped ramp outward.
 > cause?
 
 ```
-You have several bugs in your code. Consider the following case for your failing test case [...]
+Consider the following input for your failing test case [...]
 ```
