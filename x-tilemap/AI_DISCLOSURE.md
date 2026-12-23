@@ -18,7 +18,7 @@ convention](https://github.com/ggfevans/ai-disclosure). See per-file headers for
 overrides.
 
 This repository has used AI for some aspects of development. Below is a
-representative example of the ways in which AI has been used.
+representative sample of the ways in which AI has been used.
 
 ## Consultation
 
