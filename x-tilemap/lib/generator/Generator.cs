@@ -1,6 +1,9 @@
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Linq;
+using System.Numerics;
+using Godot;
 
 namespace DF.X.TileMap.Lib.Generator;
 
@@ -11,6 +14,7 @@ public enum Features
   FEATURE_TERRACE_SMOOTHING = 1 << 1,
   FEATURE_TERRACE_OFFSET = 1 << 2,
   FEATURE_TERRACE_OCEAN = 1 << 3,
+  FEATURE_GENERATE_RAMP = 1 << 4,
 }
 
 /// <summary>
@@ -60,7 +64,8 @@ public struct Config
   public Features Features =
     Features.FEATURE_TERRACE_SMOOTHING |
     Features.FEATURE_TERRACE_OFFSET |
-    Features.FEATURE_TERRACE_OCEAN;
+    Features.FEATURE_TERRACE_OCEAN |
+    Features.FEATURE_GENERATE_RAMP;
 
   public Config()
   {
@@ -108,12 +113,34 @@ public class Terrain
     this.offset_noise.Seed = (int)this.random.Randi();
 
     this.SetTerrace(m, c);
+
     this.SetCliffDistance(m, c);
+
+    if (c.Features.HasFlag(Features.FEATURE_GENERATE_RAMP))
+    {
+      this.GenerateRamp(m, c);
+    }
 
     if (c.Features.HasFlag(Features.FEATURE_TERRACE_OFFSET))
     {
       this.SetOffset(m, c);
     }
+  }
+
+  private void GenerateRamp(Model.Map m, Config c)
+  {
+    bool[,] mask = new bool[m.Terrain().D.X, m.Terrain().D.Y];
+
+    int terrace = 2; // TOOD(minkezhang): Iterate.
+
+    // Implement RDP.
+    foreach (Model.TerrainInfo ti in Model.Terrain.ForEach(m.Terrain()))
+    {
+      mask[ti.Position.X, ti.Position.Y] = ti.Terrace == terrace && ti.CliffDistance == 0;
+    }
+
+    List<List<Vector2I>> contours = Lib.Algorithms.Contour.Get(mask);
+    GD.Print(contours.Count);
   }
 
   /// <summary>
@@ -148,7 +175,7 @@ public class Terrain
         {
           int d = ti.Position.DistanceSquaredTo(n.Position) == 1 ? 2 : 1;
 
-          if (!weights.ContainsKey(n.Terrace.Value))
+          if (!weights.ContainsKey(n.Terrace!.Value))
           {
             weights[n.Terrace.Value] = 0;
           }
@@ -156,7 +183,7 @@ public class Terrain
         }
 
         KeyValuePair<int, int> max = weights.MaxBy(k => k.Value);
-        if (!weights.ContainsKey(ti.Terrace.Value) || weights[ti.Terrace.Value] < max.Value)
+        if (!weights.ContainsKey(ti.Terrace!.Value) || weights[ti.Terrace!.Value] < max.Value)
         {
           // Modify neighbors in-place; modifying in batches can cause
           // oscillatory behavior.
@@ -335,7 +362,7 @@ public class Terrain
         if (ti.Terrace == n.Terrace && n.CliffDistance == null)
         {
           open.Enqueue(n.Position);
-          m.Terrain().Set(n.Position, n.Terrace, ti.CliffDistance.Value + 1, n.Offset);
+          m.Terrain().Set(n.Position, n.Terrace, ti.CliffDistance!.Value + 1, n.Offset);
         }
       }
     }

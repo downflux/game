@@ -23,6 +23,15 @@ window/stretch/scale_mode="integer"
 
 project/assembly_name="x-tilemap"
 
+[editor_plugins]
+
+enabled=PackedStringArray("res://addons/gdUnit4/plugin.cfg")
+
+[gdunit4]
+
+settings/test/test_lookup_folder="tests"
+settings/test/test_discovery=true
+
 [gui]
 
 common/auto_focus_strategy=1

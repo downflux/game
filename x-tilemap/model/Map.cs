@@ -1,7 +1,26 @@
-using System;
 using System.Collections.Generic;
+using System.Dynamic;
+using Godot;
 
 namespace DF.X.TileMap.Model;
+
+/// <summary>
+/// CliffFace represents the side on which the cliff is "open", i.e. the face
+/// on which passable terrain exists.
+/// </summary>
+public enum CliffFace
+{
+  FACE_NORTH,
+  FACE_EAST,
+  FACE_SOUTH,
+  FACE_WEST,
+}
+
+public struct CliffInfo
+{
+  public Godot.Vector2I Position;
+  public CliffFace Face;
+}
 
 /// <summary>
 /// TerrainInfo represents the terrain data at each cell of a game map. DownFlux
@@ -50,10 +69,15 @@ public struct TerrainInfo
   public TerrainInfo() { }
 }
 
+public class Cliffs
+{
+  private List<CliffInfo> cliffs;
+}
+
 public class Terrain
 {
   public Godot.Vector2I D { get; internal set; }
-  public TerrainInfo[,] data;
+  private TerrainInfo[,] data;
 
   public Terrain(Godot.Vector2I d)
   {
@@ -83,11 +107,11 @@ public class Terrain
     return this.data[p.X, p.Y];
   }
 
-  public static IEnumerable<TerrainInfo> ForEach(Terrain source)
+  public static IEnumerable<TerrainInfo> ForEach(Terrain source, Vector2I start = new())
   {
-    for (int i = 0; i < source.data.GetLength(0); i++)
+    for (int i = start.X; i < source.data.GetLength(0); i++)
     {
-      for (int j = 0; j < source.data.GetLength(1); j++)
+      for (int j = start.Y; j < source.data.GetLength(1); j++)
       {
         yield return source.Get(new Godot.Vector2I(i, j));
       }
