@@ -1,8 +1,5 @@
 using System.Collections.Generic;
-using System.Linq;
-using System.Numerics;
 using Godot;
-using Microsoft.CodeAnalysis;
 
 namespace DF.X.TileMap.Lib.Algorithms;
 

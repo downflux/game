@@ -1,8 +1,6 @@
 using System;
 using System.Collections.Generic;
-using System.ComponentModel;
 using System.Linq;
-using System.Numerics;
 using Godot;
 
 namespace DF.X.TileMap.Lib.Generator;
@@ -139,8 +137,9 @@ public class Terrain
       mask[ti.Position.X, ti.Position.Y] = ti.Terrace == terrace && ti.CliffDistance == 0;
     }
 
-    List<List<Vector2I>> contours = Lib.Algorithms.Contour.Get(mask);
-    GD.Print(contours.Count);
+    List<List<Godot.Vector2I>> contours = Lib.Algorithms.Contour.Get(mask);
+    m.Contours().Set(contours);
+    Godot.GD.Print("Generator.cs: n_contours = ", contours.Count);
   }
 
   /// <summary>
@@ -333,7 +332,11 @@ public class Terrain
       bool is_cliff = false;
       foreach (Model.TerrainInfo n in Model.Terrain.ForEachNeighbor(m.Terrain(), ti.Position))
       {
-        is_cliff |= ti.Terrace != n.Terrace;
+        // Orthogonal only.
+        if (n.Position.DistanceSquaredTo(ti.Position) == 1)
+        {
+          is_cliff |= ti.Terrace != n.Terrace;
+        }
       }
 
       if (is_cliff)

@@ -10,19 +10,11 @@
 [node name="Ground" parent="L0" index="0" unique_id=1608658743]
 tile_map_data = PackedByteArray("AAD7/wUAAAAAAAAAAAD7/wYAAAAAAAAAAAD8/wYAAAAAAAAAAAD9/wYAAAAAAAAAAAD+/wYAAAAAAAAAAAD6/wUAAAAAAAAAAAD6/wQAAAAAAAAAAAD6/wMAAAAAAAAAAAD6/wYAAAAAAAAAAAD9/wQAAAAAAAAAAAA=")
 
-[node name="Decoration" parent="L0" index="1" unique_id=276607271]
-visible = false
-
-[node name="Obstacle" parent="L0" index="2" unique_id=1484078149]
-visible = false
-
 [node name="Unit" parent="L0" index="3" unique_id=465547683]
-visible = false
 z_index = 2
 y_sort_enabled = true
 
 [node name="X-Unit" type="Sprite2D" parent="L0/Unit" index="0" unique_id=107496204]
-visible = false
 position = Vector2(96, 176)
 texture = ExtResource("2_mtvhh")
 
@@ -35,14 +27,9 @@ l = 5
 tile_map_data = PackedByteArray("AAD8/wQAAQAAAAAABQD9/wQAAQAAAAAABgD9/wMAAAAAAAAAAAD8/wMAAAAAAAAAAAD+/wQAAQAAAAAABgD//wQAAQAAAAAABgAAAAQAAQAAAAAAAgAAAAMAAQAAAAAAAwAAAAIAAQAAAAAAAwAAAAEAAQAAAAAAAwAAAAAAAQAAAAAAAwAAAP//AQAAAAAAAQD///7/AQAAAAAAAQD+//3/AQAAAAAAAQD/////AAAAAAAAAAD//wAAAAAAAAAAAAD//wEAAAAAAAAAAAD//wIAAAAAAAAAAAD//wMAAAAAAAAAAAD+//7/AAAAAAAAAAD+////AAAAAAAAAAD+/wAAAAAAAAAAAAD+/wEAAAAAAAAAAAD+/wIAAAAAAAAAAAD+/wMAAAAAAAAAAAD9/wIAAAAAAAAAAAD9/wEAAAAAAAAAAAD9/wAAAAAAAAAAAAD9////AAAAAAAAAAD9//7/AAAAAAAAAAD8//7/AAAAAAAAAAD8////AAAAAAAAAAD8/wAAAAAAAAAAAAD8/wEAAAAAAAAAAAD8/wIAAAAAAAAAAAA=")
 
 [node name="Decoration" parent="L5" index="1" unique_id=276607271]
-visible = false
 tile_map_data = PackedByteArray("AAD//wMAAgAAAAAAAAD+/wMAAgAAAAAAAAD9/wMAAgAAAAAAAAD8/wMAAgAAAAAAAAD8/wIAAgAAAAAAAAD8/wEAAgAAAAAAAAD8/wAAAgAAAAAAAAD8////AgAAAAAAAAD8//7/AgAAAAAAAAD9//7/AgAAAAAAAAD+//7/AgAAAAAAAAD+////AgAAAAAAAAD/////AgAAAAAAAAD//wAAAgAAAAAAAAD//wEAAgAAAAAAAAD//wIAAgAAAAAAAAA=")
 
-[node name="Obstacle" parent="L5" index="2" unique_id=1484078149]
-visible = false
-
 [node name="Unit" parent="L5" index="3" unique_id=465547683]
-visible = false
 z_index = 2
 y_sort_enabled = true
 

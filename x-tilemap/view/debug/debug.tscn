@@ -2,8 +2,11 @@
 
 [ext_resource type="Script" uid="uid://dm4sws6mlal51" path="res://view/debug/Debug.cs" id="1_ip55s"]
 [ext_resource type="Texture2D" uid="uid://b1p7coaa380ye" path="res://assets/debug/terrain.png" id="2_f38kl"]
-[ext_resource type="Script" uid="uid://bs2w5wpchqeam" path="res://view/debug/Map.cs" id="3_ip55s"]
+[ext_resource type="Script" uid="uid://cpin5didmnggp" path="res://view/debug/Map.cs" id="3_ip55s"]
+[ext_resource type="Script" uid="uid://bs2w5wpchqeam" path="res://view/debug/Terrain.cs" id="4_f3kpt"]
 [ext_resource type="Script" uid="uid://2i6gj1gmahu5" path="res://view/debug/UI.cs" id="4_f38kl"]
+[ext_resource type="Texture2D" uid="uid://c1ef8miyho5xk" path="res://assets/debug/debug_contours.png" id="5_5pyyr"]
+[ext_resource type="Script" uid="uid://8entfta1pyh7" path="res://view/debug/Indicators.cs" id="6_j1553"]
 
 [sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_o12re"]
 texture = ExtResource("2_f38kl")
@@ -39,6 +42,20 @@ texture = ExtResource("2_f38kl")
 [sub_resource type="TileSet" id="TileSet_xaqmg"]
 sources/0 = SubResource("TileSetAtlasSource_o12re")
 
+[sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_5pyyr"]
+texture = ExtResource("5_5pyyr")
+0:0/0 = 0
+1:0/0 = 0
+2:0/0 = 0
+3:0/0 = 0
+4:0/0 = 0
+5:0/0 = 0
+6:0/0 = 0
+7:0/0 = 0
+
+[sub_resource type="TileSet" id="TileSet_f3kpt"]
+sources/0 = SubResource("TileSetAtlasSource_5pyyr")
+
 [sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_5pyyr"]
 content_margin_left = 6.0
 content_margin_top = 4.0
@@ -48,13 +65,20 @@ content_margin_bottom = 4.0
 [node name="Debug" type="Node2D" unique_id=2117662943]
 script = ExtResource("1_ip55s")
 
-[node name="Map" type="TileMapLayer" parent="." unique_id=1212822066]
-tile_set = SubResource("TileSet_xaqmg")
+[node name="Map" type="Node2D" parent="." unique_id=695942304]
 script = ExtResource("3_ip55s")
 Dimension = Vector2i(50, 40)
 
+[node name="Terrain" type="TileMapLayer" parent="Map" unique_id=1212822066]
+tile_set = SubResource("TileSet_xaqmg")
+script = ExtResource("4_f3kpt")
+
+[node name="Indicators" type="TileMapLayer" parent="Map" unique_id=785375321]
+tile_set = SubResource("TileSet_f3kpt")
+script = ExtResource("6_j1553")
+
 [node name="UI" type="Node2D" parent="." unique_id=1741094593]
-position = Vector2(832, 0)
+position = Vector2(816, 16)
 script = ExtResource("4_f38kl")
 
 [node name="Seed" type="Node2D" parent="UI" unique_id=1553795779]

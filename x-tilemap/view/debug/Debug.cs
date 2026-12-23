@@ -37,7 +37,6 @@ public partial class Debug : Node2D
 					this.seed_history.Push(seed);
 					Lib.Generator.Config c = this.GetNode<View.DebugMap.UI>("UI").Config with { Seed = seed };
 					this.GetNode<View.DebugMap.UI>("UI").Config = c;
-					this.Refresh(c);
 				}
 				// Right click will load in the previous seed.
 				else if (em.ButtonIndex == MouseButton.Right && this.seed_history.Count() > 1)
@@ -46,7 +45,6 @@ public partial class Debug : Node2D
 					ulong seed = this.seed_history.Peek();
 					Lib.Generator.Config c = this.GetNode<View.DebugMap.UI>("UI").Config with { Seed = seed };
 					this.GetNode<View.DebugMap.UI>("UI").Config = c;
-					this.Refresh(c);
 				}
 			}
 		}

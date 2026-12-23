@@ -1,6 +1,5 @@
 using System.Collections.Generic;
-using System.Dynamic;
-using Godot;
+using System.Linq;
 
 namespace DF.X.TileMap.Model;
 
@@ -69,6 +68,24 @@ public struct TerrainInfo
   public TerrainInfo() { }
 }
 
+/// <summary>
+/// DEBUG class, TODO(minkezhang): DELETE.
+/// </summary>
+public class Contours
+{
+  private List<List<Godot.Vector2I>> contours = new();
+
+  internal void Set(List<List<Godot.Vector2I>> contours)
+  {
+    this.contours = contours.Select(c => c.ToList()).ToList();
+  }
+
+  public List<List<Godot.Vector2I>> Get()
+  {
+    return this.contours.Select(c => c.ToList()).ToList();
+  }
+}
+
 public class Cliffs
 {
   private List<CliffInfo> cliffs;
@@ -78,7 +95,6 @@ public class Terrain
 {
   public Godot.Vector2I D { get; internal set; }
   private TerrainInfo[,] data;
-
   public Terrain(Godot.Vector2I d)
   {
     this.D = d;
@@ -107,7 +123,7 @@ public class Terrain
     return this.data[p.X, p.Y];
   }
 
-  public static IEnumerable<TerrainInfo> ForEach(Terrain source, Vector2I start = new())
+  public static IEnumerable<TerrainInfo> ForEach(Terrain source, Godot.Vector2I start = new())
   {
     for (int i = start.X; i < source.data.GetLength(0); i++)
     {
@@ -167,6 +183,11 @@ public class Map
 {
   public Terrain terrain;
 
+  /// <summary>
+  /// DEBUG TODO(minkezhang): Delete.
+  /// </summary>
+  private Contours cs = new();
+
   public Map(Godot.Vector2I d)
   {
     this.terrain = new(d);
@@ -179,4 +200,6 @@ public class Map
 
   public Godot.Vector2I D() => this.terrain.D;
   public Terrain Terrain() => this.terrain;
+  public Contours Contours() { return this.cs; }
+
 }
