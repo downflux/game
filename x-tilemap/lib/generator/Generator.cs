@@ -1,8 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using DF.X.TileMap.Model;
 using Godot;
-using Microsoft.CodeAnalysis;
 
 namespace DF.X.TileMap.Lib.Generator;
 
@@ -14,6 +14,7 @@ public enum Features
   FEATURE_TERRACE_OFFSET = 1 << 2,
   FEATURE_TERRACE_OCEAN = 1 << 3,
   FEATURE_GENERATE_RAMP = 1 << 4,
+  FEATURE_X_DEBUG = 1 << 5,
 }
 
 /// <summary>
@@ -65,7 +66,6 @@ public struct Config
     Features.FEATURE_TERRACE_OFFSET |
     Features.FEATURE_TERRACE_OCEAN |
     Features.FEATURE_GENERATE_RAMP;
-
   public Config()
   {
   }
@@ -170,9 +170,15 @@ public class Terrain
       }
     }
 
-    m.Terrain().Contours().Set(cs);
+    List<ContourInfo> ds = [];
+    foreach (ContourInfo contour in cs)
+    {
+      ds.AddRange(Algorithms.LineDetector.Get(contour, c.Features.HasFlag(Features.FEATURE_X_DEBUG)));
+    }
 
-    // TODO(minkezhang): Implement RDP.
+    var es = ds.Where(c => c.Segment.Count >= 5).ToList();
+    m.Terrain().Contours().Set(es);
+
     // TODO(minkezhang): Filter contours by face.
   }
 

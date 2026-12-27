@@ -1,4 +1,6 @@
+using System;
 using System.Collections.Generic;
+using System.Linq;
 using Godot;
 
 namespace DF.X.TileMap.Lib.Algorithms;
@@ -12,154 +14,162 @@ namespace DF.X.TileMap.Lib.Algorithms;
 /// </summary>
 public static class Contour
 {
-	private enum ingress_direction
+	private enum Direction
+	{ N, NE, E, SE, S, SW, W, NW }
+	private static List<Direction> clockwise_order = [Direction.N, Direction.NE, Direction.E, Direction.SE, Direction.S, Direction.SW, Direction.W, Direction.NW];
+	private static List<Direction> counterclockwise_order = Contour.clockwise_order.AsEnumerable().Reverse().ToList();
+	private static Dictionary<Direction, Vector2I> offset = new Dictionary<Direction, Vector2I>
 	{
-		NORTH,
-		NORTHEAST,
-		EAST,
-		SOUTHEAST,
-		SOUTH,
-		SOUTHWEST,
-		WEST,
-		NORTHWEST
-	}
+		{ Direction.N,  new Vector2I( 0,  1) },
+		{ Direction.NE, new Vector2I( 1,  1) },
+		{ Direction.E,  new Vector2I( 1,  0) },
+		{ Direction.SE, new Vector2I( 1, -1) },
+		{ Direction.S,  new Vector2I( 0, -1) },
+		{ Direction.SW, new Vector2I(-1, -1) },
+		{ Direction.W,  new Vector2I(-1,  0) },
+		{ Direction.NW, new Vector2I(-1,  1) },
 
-	private static List<Vector2I> neighbors = [
-			new Vector2I( 0,  1),  // N
-      new Vector2I( 1,  1),  // NE
-      new Vector2I( 1,  0),  // E
-      new Vector2I( 1, -1),  // SE
-      new Vector2I( 0, -1),  // S
-      new Vector2I(-1, -1),  // SW
-      new Vector2I(-1,  0),  // W
-      new Vector2I(-1,  1),  // NW
-	];
-
-	public static List<List<Vector2I>> Get(bool[,] data)
+	};
+	/// <summary>
+	/// Runs the radial sweep algorithm on a set of 2D points and returns a
+	/// contour of the given input. We assume that the input contains either a
+	/// line segment or a complete loop without any other intersecting line
+	/// segments in a lollipop shape.
+	/// 
+	/// The returned contour will
+	/// 
+	/// <list type="number">
+	/// <item>
+	/// 	<description>
+	/// 		visit each node once and only once; and
+	///		</description>
+	/// </item>
+	/// <item>
+	/// 	<description>
+	/// 		guarantee adjacent nodes in the contour are physically next to one
+	/// 		another
+	/// 	</description>
+	/// </item>
+	/// </list>
+	/// 
+	/// Consider an "ininity" loop projected onto a 2D grid, which may occur if
+	/// there are land bridges in the terrain map (note that there will never be
+	/// one tile-wide dips or spikes due to smoothing).
+	/// <code>
+	/// y
+	/// ^
+	/// | - - - - - - - - -
+	/// | - - 1 1 1 1 1 - -
+	/// | - 1 - - 1 - - 1 -
+	/// | - b - - 1 - - 1 -
+	/// | - - s a 1 1 1 - -
+	/// |------------------> x
+	/// </code>
+	/// 
+	/// Assume we approach <c>s</c> from the <c>{ x++ { y++ } }</c> loop pattern;
+	/// we must be consistent when we apply the neighbor exploration order (either
+	/// clockwise or counterclockwise) consistently with the first node to expand
+	/// after <c>s</c>. WLOG, a counterclockwise order <b>must</b> explore
+	/// <c>a</c> first.
+	/// 
+	/// Here, the inner set of tiles will never be explored in either direction.
+	/// </summary>
+	/// <returns></returns>
+	public static List<Vector2I> RadialSweep(bool[,] data, Vector2I s, bool is_forward = true, HashSet<Vector2I>? closed = null)
 	{
-		Dictionary<Vector2I, bool> closed = new();
-		List<List<Vector2I>> contours = new();
+		List<Vector2I> segment = [];
 
-		for (int x = 0; x < data.GetLength(0); x++)
-		{
-			for (int y = 0; y < data.GetLength(1); y++)
-			{
-				Vector2I s = new(x, y);
+		closed ??= new();
 
-				// Not applicable to our game, as a mask is only for cliffs which by
-				// definition may not be clustered. However, for completeness, ignore
-				// the interior of a blob, as we only care about the contour. Since
-				// the interior of a blob is surrounded by contour cells, it itself
-				// will not be picked up as a contour, but is not in the set of visited
-				// cells.
-				bool is_empty_adjacent = (y == 0) || !data[x, y - 1];
-
-				// Only look for a new contour if this cell has not been visited.
-				if (data[x, y] && !closed.ContainsKey(s) && is_empty_adjacent)
-				{
-					List<Vector2I> c = Contour.get(data, s);
-					// We have already visited all cells along a contour. We don't need
-					// to generate the same contour starting from a different point.
-					foreach (Vector2I p in c)
-					{
-						closed[p] = true;
-					}
-
-					contours.Add(c);
-				}
-			}
-		}
-		return contours;
-	}
-
-	private static List<Vector2I> get(bool[,] data, Vector2I s)
-	{
-		// List of visited nodes and their immediately previous neighbors. We have
-		// detected a loop when we reach such a (node, prev) pair.
-		Dictionary<Vector2I, HashSet<Vector2I>> closed = new();
-
-		// Due to the way that Radial Sweep works, all contours returned are loops,
-		// including line segments, which returns as an A --> B --> A sequence.
-		List<Vector2I> loop = [];
-
-		// We always first enter the cell by incrementing +y, which enters from the
-		// south.
-		Vector2I prev = s + Contour.neighbors[(int)Contour.ingress_direction.SOUTH];
+		// Incoming phantom node assumes "normal" travel is a doubly-nested loop
+		// of the form { x++ { y++ } }, which is to say we will always approach from
+		// the bottom. We assume the forward case will also be clockwise.
+		Vector2I prev = s + Contour.offset[is_forward ? Direction.S : Direction.N];
 		Vector2I curr = s;
 
-		bool found;
-
-		do
+		while (true)
 		{
-			if (closed.ContainsKey(curr) && closed[curr].Contains(prev))
+			// Loop.
+			if (!closed.Add(curr))
 			{
-				break;
+				return segment;
 			}
 
-			// If there is a hit, then append the neighbor to the contour and mark
-			// this specific (next, curr) pair as visited.
-			if (!closed.ContainsKey(curr))
+			segment.Add(curr);
+
+			// See docstring. This is equivalent to b - s, which points to b.
+			Contour.Direction d = Contour.offset.FirstOrDefault(x => x.Value == prev - curr).Key;
+
+			bool is_island = true;
+
+			// We do not need to check offset of 0, since this is our original direction.
+			List<Contour.Direction> order = (is_forward ? Contour.clockwise_order : Contour.counterclockwise_order).Slice(is_forward ? 1 : 0, Contour.clockwise_order.Count - 1);
+			foreach (Contour.Direction dd in order)
 			{
-				closed[curr] = new();
-			}
+				Vector2I next = curr + Contour.offset[(Contour.Direction)((int)(d + (int)dd) % Contour.clockwise_order.Count)];
+				bool is_oob = next.X < 0 || next.Y < 0 || next.X >= data.GetLength(0) || next.Y >= data.GetLength(1);
+				bool is_hit = !is_oob && data[next.X, next.Y];
 
-			closed[curr].Add(prev);
-
-			loop.Add(curr);
-
-			found = false;
-			Contour.ingress_direction d = (Contour.ingress_direction)Contour.neighbors.IndexOf(prev - curr);
-
-			for (int n_offset = 0; n_offset < Contour.neighbors.Count; n_offset++)
-			{
-				// Calculate neighbor, resuming from the next unvisited cell.
-				Vector2I next = curr + Contour.neighbors[(n_offset + 1 + (int)d) % Contour.neighbors.Count];
-
-				// OOB
-				if (next.X < 0 || next.X >= data.GetLength(0) || next.Y < 0 || next.Y >= data.GetLength(1))
+				if (!is_hit)
 				{
 					continue;
 				}
 
-				// Miss.
-				if (!data[next.X, next.Y])
-				{
-					continue;
-				}
+				is_island = false;
 
-				found = true;
+				bool is_line_end = next - curr == prev - curr;
+
+				if (is_line_end)
+				{
+					if (is_forward)
+					{
+						closed.Remove(s);
+
+						// Skip the first element of the forward-looking list, as we are
+						// returning the same element in reverse.
+						return Contour.RadialSweep(data, s, false, closed).Concat(segment.Skip(1)).ToList();
+					}
+					else
+					{
+						return segment.AsEnumerable().Reverse().ToList();
+					}
+				}
 
 				prev = curr;
 				curr = next;
+
 				break;
 			}
-		} while (found);
 
-		// A line segment will be added in revers in the above algorithm. Remove the
-		// backwards portion of the contour.
-
-		bool is_line = true;
-		// [A, B, C, B, A] will only look at A and B
-		for (int i = 0; i < loop.Count / 2; i++)
-		{
-			if (loop[i] != loop[^(i + 1)])
+			if (is_island)
 			{
-				is_line = false;
-				break;
+				return segment;
+			}
+		}
+	}
+
+	public static List<List<Vector2I>> Get(bool[,] data)
+	{
+		bool[,] mutable = (bool[,])data.Clone();
+		List<List<Vector2I>> segments = new();
+
+		for (int i = 0; i < mutable.GetLength(0); i++)
+		{
+			for (int j = 0; j < mutable.GetLength(1); j++)
+			{
+				if (mutable[i, j])
+				{
+					List<Vector2I> s = Contour.RadialSweep(mutable, new Vector2I(i, j));
+					segments.Add(s);
+
+					foreach (Vector2I p in s)
+					{
+						mutable[p.X, p.Y] = false;
+					}
+				}
 			}
 		}
 
-		if (is_line)
-		{
-			return loop.Slice(0, loop.Count / 2 + 1);
-		}
-
-		// Remove trailing cell in the contour is a complete loop.
-		if (loop.Count > 1 && loop[0] == loop[^1])
-		{
-			loop.RemoveAt(loop.Count - 1);
-		}
-
-		return loop;
+		return segments;
 	}
 }

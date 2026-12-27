@@ -1,8 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Runtime.InteropServices;
-using System.Security;
 
 namespace DF.X.TileMap.Model;
 
@@ -102,7 +100,6 @@ public class Contours
   {
     this.contours = new();
   }
-
 }
 
 public class Terrain

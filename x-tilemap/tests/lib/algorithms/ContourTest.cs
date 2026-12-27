@@ -2,8 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using GdUnit4;
+using GdUnit4.Asserts;
 using Godot;
-using Godot.Bridge;
 using static GdUnit4.Assertions;
 
 namespace DF.X.TileMap.Tests.Lib.Algorithms;
@@ -49,7 +49,20 @@ public class ContourTest
         [[new (1, 1)]]
       ),
       (
-        "Line",
+        "Line/Diagonal",
+        new int[5, 5]
+        {
+          { 0, 0, 0, 0, 0 },
+          { 0, 1, 0, 0, 0 },
+          { 0, 0, 1, 0, 0 },
+          { 0, 0, 0, 1, 0 },
+          { 0, 0, 0, 0, 0 },
+        },
+        null,
+        [[new (1, 1), new (2, 2), new (3, 3)]]
+      ),
+      (
+        "Line/Odd",
         new int[3, 5]
         {
           { 0, 0, 0, 0, 0 },
@@ -58,6 +71,17 @@ public class ContourTest
         },
         null,
         [[new (1, 1), new (1, 2), new (1, 3)]]
+      ),
+      (
+        "Line/Even",
+        new int[3, 6]
+        {
+          { 0, 0, 0, 0, 0, 0 },
+          { 0, 1, 1, 1, 1, 0 },
+          { 0, 0, 0, 0, 0, 0 },
+        },
+        null,
+        [[new (1, 1), new (1, 2), new (1, 3), new(1, 4)]]
       ),
       (
         // 0 0 0 0
@@ -81,8 +105,8 @@ public class ContourTest
       ),
       (
         // 0 0 0 0
-        // 0 s 1 0
         // 0 1 1 0
+        // 0 s 1 0
         // 0 0 0 0
         "Box/Small",
         new int[4, 4],
@@ -96,9 +120,9 @@ public class ContourTest
       ),
       (
         // 0 0 0 0
-        // 0 s 0 0
         // 0 1 1 0
         // 0 1 1 0
+        // 0 1 0 0
         // 0 0 0 0
         "Penninsula",
         new int[4, 5],
@@ -129,11 +153,63 @@ public class ContourTest
           new (2, 3),
           new (1, 4),
           new (2, 4),
-        }.Shuffle().ToList(),
+        },
         [[
           new (1, 3), new (1, 4), new (2, 4), new (2, 3),  // Cross over
-          new (3, 2), new (4, 2), new (4, 1), new (3, 1),  // Cross over
-          new (3, 2), new (2, 3)]]
+          new (3, 2), new (4, 2), new (4, 1), new (3, 1)]]
+      ),
+      (
+        // 0 0 0 0 0 0 0
+        // 1 0 0 0 0 0 0
+        // 1 0 0 0 0 0 0
+        // 0 1 0 0 1 1 0
+        // 0 0 1 1 0 0 0
+        // 0 0 0 0 0 0 0
+        "Border",
+        new int[7, 6],
+        new List<Vector2I>
+        {
+          new (0, 3),
+          new (0, 4),
+          new (1, 2),
+          new (2, 1),
+          new (3, 1),
+          new (4, 2),
+          new (5, 2),
+        },
+        // TODO(minkezhang): Fix, this should be a single segment.
+        [[new (0, 4), new (0, 3), new (1, 2), new (2, 1), new (3, 1), new (4, 2), new (5, 2)]]
+      ),
+      (
+        // 0 0 0 0 0 0 0
+        // 0 0 1 1 1 0 0
+        // 0 0 1 0 1 0 0
+        // 0 0 1 0 1 0 0
+        // 0 0 0 1 0 0 0
+        // 0 0 0 0 0 0 0
+        "Loop",
+        new int[7, 6],
+        new List<Vector2I>
+        {
+          new (2, 2),
+          new (3, 1),
+          new (4, 2),
+          new (2, 3),
+          new (4, 3),
+          new (2, 4),
+          new (3, 4),
+          new (4, 4),
+        },
+        [[
+          new (2, 2),
+          new (2, 3),
+          new (2, 4),
+          new (3, 4),
+          new (4, 4),
+          new (4, 3),
+          new (4, 2),
+          new (3, 1),
+        ]]
       ),
     };
 

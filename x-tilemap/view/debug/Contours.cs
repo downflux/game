@@ -22,9 +22,7 @@ public partial class Contours : TileMapLayer
 				this.SetCell(p, 0, new(i, 0));
 			}
 
-			i = (i + 1) % 2;
+			i = (i + 1) % 4;
 		}
-
-		GD.Print("n_contours = {0}", n);
 	}
 }
