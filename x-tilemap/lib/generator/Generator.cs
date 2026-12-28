@@ -52,8 +52,8 @@ public struct Config
 	/// <summary>
 	/// TerrainOceanBias represents the preference for more or less oceans during
 	/// terrace generation. This is on top of the bodies of water generated
-	/// normally. Oceans may be adjacent to all terrace levels below the mountain
-	/// peak. This is a normalized value in the closed interval <c>[0, 1]</c>. A lower
+	/// normally. Oceans may be adjacent to GROUND and PLATEAU. This is a
+	/// normalized value in the closed interval <c>[0, 1]</c>. A lower
 	/// value will generate less oceans.
 	/// </summary>
 	public float TerrainOceanBias = 0.5f;
@@ -105,7 +105,7 @@ public class Terrain
 {
 	/// <summary>
 	/// k_elevation_bias_weight is a constant used to control the strength of the
-	/// elevation bias. This value is used tocontrol how responsive the terracing
+	/// elevation bias. This value is used to control how responsive the terracing
 	/// generation is affected by the bias. Values are within the open interval
 	/// (0, inf), but sensible values should be within (1, 10].
 	/// </summary>
@@ -139,8 +139,6 @@ public class Terrain
 		this.ocean_noise.Seed = (int)this.random.Randi();
 		this.terrace_noise.Seed = (int)this.random.Randi();
 		this.offset_noise.Seed = (int)this.random.Randi();
-
-		this.terrace_noise.Frequency = Godot.Mathf.Pow(k_terrace_size_weight, 1 - c.TerrainTerraceSize);
 
 		float x = 1 - c.TerrainTerraceSize;
 		float k = Terrain.k_terrace_size_weight;
@@ -228,9 +226,7 @@ public class Terrain
 				contour,
 				4 * c.TerrainRampDeformation * Algorithms.LineDetector.k_epsilon));
 		}
-
-		var es = ds.Where(c => c.Segment.Count >= 5).ToList();
-		m.Terrain().Contours().Set(es);
+		m.Terrain().Contours().Set(ds);
 
 		// TODO(minkezhang): Filter contours by face.
 	}
@@ -257,29 +253,38 @@ public class Terrain
 		// Because the filter smooths out cells iteratively, we need to run this
 		// operation until the output is stable.
 		bool changed = false;
+		Span<int> weights = stackalloc int[Model.TerrainInfo.TerraceLevel.N()];
+
 		do
 		{
 			changed = false;
 			foreach (Model.TerrainInfo ti in Model.Terrain.ForEach(m.Terrain()))
 			{
-				SortedDictionary<Model.TerrainInfo.TerraceLevel, int> weights = new();
+				weights.Clear();
+
 				foreach (Model.TerrainInfo n in Model.Terrain.ForEachNeighbor(m.Terrain(), ti.Position))
 				{
 					int d = ti.Position.DistanceSquaredTo(n.Position) == 1 ? 2 : 1;
-
-					if (!weights.ContainsKey(n.Terrace!.Value))
-					{
-						weights[n.Terrace.Value] = 0;
-					}
-					weights[n.Terrace.Value] += d;
+					weights[(int)n.Terrace!.Value] += d;
 				}
 
-				KeyValuePair<Model.TerrainInfo.TerraceLevel, int> max = weights.MaxBy(k => k.Value);
-				if (!weights.ContainsKey(ti.Terrace!.Value) || weights[ti.Terrace!.Value] < max.Value)
+				Model.TerrainInfo.TerraceLevel plurality_terrace = TerrainInfo.TerraceLevel.TERRACE_LEVEL_SEA;
+				for (
+					Model.TerrainInfo.TerraceLevel i = TerrainInfo.TerraceLevel.TERRACE_LEVEL_GROUND;
+					i <= Model.TerrainInfo.TerraceLevel.Max();
+					i++)
+				{
+					if (weights[(int)i] > weights[(int)plurality_terrace])
+					{
+						plurality_terrace = i;
+					}
+				}
+
+				if (weights[(int)ti.Terrace!.Value] < weights[(int)plurality_terrace])
 				{
 					// Modify neighbors in-place; modifying in batches can cause
 					// oscillatory behavior.
-					m.Terrain().Set(ti.Position, ti with { Terrace = max.Key });
+					m.Terrain().Set(ti.Position, ti with { Terrace = plurality_terrace });
 					changed = true;
 				}
 			}
@@ -287,19 +292,20 @@ public class Terrain
 	}
 
 	/// <summary>
-	/// SetTerrace will set the map terrace levals. All cells after calling this
+	/// SetTerrace will set the map terrace levels. All cells after calling this
 	/// function will have a non-null terrace value.
 	/// </summary>
 	private void SetTerrace(Model.Map m, Config c)
 	{
+		float elevation_bias = Godot.Mathf.Lerp(-1, 1, c.TerrainElevationBias);
+		float p = Godot.Mathf.Pow(
+			Generator.Terrain.k_elevation_bias_weight,
+			Math.Abs(elevation_bias));
+
 		foreach (Model.TerrainInfo ti in Model.Terrain.ForEach(m.Terrain()))
 		{
-			float elevation_bias = Godot.Mathf.Lerp(-1, 1, c.TerrainElevationBias);
 			float tn = this.terrace_noise.GetNoise2D(ti.Position.X, ti.Position.Y);
 			float normalized_tn = Godot.Mathf.InverseLerp(-1, 1, tn);
-			float p = Godot.Mathf.Pow(
-				Generator.Terrain.k_elevation_bias_weight,
-				Math.Abs(elevation_bias));
 
 			if (elevation_bias > 0)
 			{
@@ -317,7 +323,7 @@ public class Terrain
 						Math.Floor(
 							normalized_tn * Model.TerrainInfo.TerraceLevel.N()),
 						0,
-						Model.TerrainInfo.TerraceLevel.N()),
+						Model.TerrainInfo.TerraceLevel.N() - 1),
 				});
 		}
 		if (c.Features.HasFlag(Features.FEATURE_TERRACE_OCEAN))
@@ -333,14 +339,15 @@ public class Terrain
 
 	private void GenerateOcean(Model.Map m, Config c)
 	{
+		float ocean_bias = Godot.Mathf.Lerp(-1, 1, 1 - c.TerrainOceanBias);
+		float p = Godot.Mathf.Pow(
+			Generator.Terrain.k_ocean_bias_weight,
+			Math.Abs(ocean_bias));
+
 		foreach (Model.TerrainInfo ti in Model.Terrain.ForEach(m.Terrain()))
 		{
-			float ocean_bias = Godot.Mathf.Lerp(-1, 1, 1 - c.TerrainOceanBias);
 			float on = this.ocean_noise.GetNoise2D(ti.Position.X, ti.Position.Y);
 			float normalized_on = Godot.Mathf.InverseLerp(-1, 1, on);
-			float p = Godot.Mathf.Pow(
-				Generator.Terrain.k_ocean_bias_weight,
-				Math.Abs(ocean_bias));
 
 			if (ocean_bias > 0)
 			{
@@ -357,7 +364,7 @@ public class Terrain
 				0, 1);
 
 			// Emulate "flooding" the lowest tier with water. This means that there
-			// may be mult-terrace jumps in the elevation between t = 0 and t = 2.
+			// may be multi-terrace jumps in the elevation between SEA and PLATEAU.
 			if (terrace == TerrainInfo.TerraceLevel.TERRACE_LEVEL_SEA && ti.Terrace == TerrainInfo.TerraceLevel.TERRACE_LEVEL_GROUND)
 			{
 				m.Terrain().Set(ti.Position, ti with { Terrace = terrace });
@@ -447,13 +454,13 @@ public class Terrain
 		}
 
 		// Run BFS over the map, flood-filling the rest of the cliff distances based
-		// on Chebychev distance from the nearest cliff face.
+		// on Chebyshev distance from the nearest cliff face.
 		Godot.Vector2I p;
 		while (open.TryDequeue(out p))
 		{
 			Model.TerrainInfo ti = m.Terrain().Get(p);
 
-			// Because we are calculating Chebychev distance and we are using BFS, all
+			// Because we are calculating Chebyshev distance and we are using BFS, all
 			// cells closer than the current cell are guaranteed to be closer to the
 			// cliff, and there is no need to update the cell in later passes. 
 			foreach (Model.TerrainInfo n in Model.Terrain.ForEachNeighbor(m.Terrain(), p))
