@@ -147,17 +147,36 @@ public class Terrain
 		this.terrace_noise.Frequency = 0.01f * (1.0f - Godot.Mathf.Exp(-k * x)) / (1.0f - Godot.Mathf.Exp(-k));
 
 		this.SetTerrace(m, c);
-
-		this.SetCliffDistance(m, c);
+		this.SetCliffEdge(m, c);
 
 		if (c.Features.HasFlag(Features.FEATURE_GENERATE_RAMP))
 		{
 			this.GenerateRamp(m, c);
 		}
 
+		this.SetCliffDistance(m, c);
+
 		if (c.Features.HasFlag(Features.FEATURE_TERRACE_OFFSET))
 		{
 			this.SetOffset(m, c);
+		}
+	}
+
+	private void SetCliffEdge(Model.Map m, Config c)
+	{
+		foreach (Model.TerrainInfo ti in Model.Terrain.ForEach(m.Terrain()))
+		{
+			foreach (Model.TerrainInfo n in Model.Terrain.ForEachNeighbor(
+				m.Terrain(),
+				ti.Position,
+				Model.Terrain.ForEachNeighborFeatures.FEATURE_ORTHOGONAL))
+			{
+				if (ti.Terrace != n.Terrace)
+				{
+					m.Terrain().Set(ti.Position, ti with { IsCliffEdge = true });
+					break;
+				}
+			}
 		}
 	}
 
@@ -174,7 +193,7 @@ public class Terrain
 
 				foreach (Model.TerrainInfo ti in Model.Terrain.ForEach(m.Terrain()))
 				{
-					if (ti.Terrace != source || ti.CliffDistance > 0)
+					if (ti.Terrace != source || !ti.IsCliffEdge)
 					{
 						continue;
 					}
@@ -260,7 +279,7 @@ public class Terrain
 				{
 					// Modify neighbors in-place; modifying in batches can cause
 					// oscillatory behavior.
-					m.Terrain().Set(ti.Position, max.Key, ti.CliffDistance, ti.Offset);
+					m.Terrain().Set(ti.Position, ti with { Terrace = max.Key });
 					changed = true;
 				}
 			}
@@ -292,12 +311,14 @@ public class Terrain
 			}
 			m.Terrain().Set(
 				ti.Position,
-				(Model.TerrainInfo.TerraceLevel)Godot.Mathf.Clamp(
-					Math.Floor(
-						normalized_tn * Model.TerrainInfo.TerraceLevel.N()),
-					0, Model.TerrainInfo.TerraceLevel.N()),
-				ti.CliffDistance,
-				ti.Offset);
+				ti with
+				{
+					Terrace = (Model.TerrainInfo.TerraceLevel)Godot.Mathf.Clamp(
+						Math.Floor(
+							normalized_tn * Model.TerrainInfo.TerraceLevel.N()),
+						0,
+						Model.TerrainInfo.TerraceLevel.N()),
+				});
 		}
 		if (c.Features.HasFlag(Features.FEATURE_TERRACE_OCEAN))
 		{
@@ -339,7 +360,7 @@ public class Terrain
 			// may be mult-terrace jumps in the elevation between t = 0 and t = 2.
 			if (terrace == TerrainInfo.TerraceLevel.TERRACE_LEVEL_SEA && ti.Terrace == TerrainInfo.TerraceLevel.TERRACE_LEVEL_GROUND)
 			{
-				m.Terrain().Set(ti.Position, terrace, ti.CliffDistance, ti.Offset);
+				m.Terrain().Set(ti.Position, ti with { Terrace = terrace });
 			}
 		}
 	}
@@ -387,7 +408,7 @@ public class Terrain
 				h = offset;
 			}
 
-			m.Terrain().Set(ti.Position, ti.Terrace, ti.CliffDistance, h);
+			m.Terrain().Set(ti.Position, ti with { Offset = h });
 		}
 	}
 
@@ -414,23 +435,14 @@ public class Terrain
 		// boundary of three terraces (e.g. ground, sea, and plateau).
 		foreach (Model.TerrainInfo ti in Model.Terrain.ForEach(m.Terrain()))
 		{
-			bool is_cliff = false;
-			foreach (Model.TerrainInfo n in Model.Terrain.ForEachNeighbor(
-				m.Terrain(),
-				ti.Position,
-				Model.Terrain.ForEachNeighborFeatures.FEATURE_ORTHOGONAL))
-			{
-				is_cliff |= ti.Terrace != n.Terrace;
-			}
-
-			if (is_cliff)
+			if (ti.IsCliffEdge)
 			{
 				open.Enqueue(ti.Position);
-				m.Terrain().Set(ti.Position, ti.Terrace, 0, ti.Offset);
+				m.Terrain().Set(ti.Position, ti with { CliffDistance = 0 });
 			}
 			else
 			{
-				m.Terrain().Set(ti.Position, ti.Terrace, null, ti.Offset);
+				m.Terrain().Set(ti.Position, ti with { CliffDistance = null });
 			}
 		}
 
@@ -449,7 +461,7 @@ public class Terrain
 				if (ti.Terrace == n.Terrace && n.CliffDistance == null)
 				{
 					open.Enqueue(n.Position);
-					m.Terrain().Set(n.Position, n.Terrace, ti.CliffDistance!.Value + 1, n.Offset);
+					m.Terrain().Set(n.Position, n with { CliffDistance = ti.CliffDistance!.Value + 1 });
 				}
 			}
 		}

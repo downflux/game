@@ -41,6 +41,8 @@ public struct TerrainInfo
 		TERRACE_LEVEL_MOUNTAIN,
 	}
 
+	public bool IsCliffEdge { get; internal set; }
+
 	/// <summary>
 	/// Terrace is the coarse-grain elevation level of a cell. Generally, this is
 	/// used to distinguish between "cliff" faces. A value of 0 represents a
@@ -71,7 +73,7 @@ public struct TerrainInfo
 	/// <summary>
 	/// Offset is the height of the cell relative to its terrace.
 	/// </summary>
-	public int? Offset { get; internal set; }
+	public int? Offset { get; internal set; } = 0;
 
 	/// <summary>
 	/// We will treat position as the same rendered order, i.e. positive y values
@@ -161,13 +163,9 @@ public class Terrain
 	/// </summary>
 	public void Set(
 		Godot.Vector2I p,
-		TerrainInfo.TerraceLevel? terrace,
-		int? cliff_distance,
-		int? offset)
+		TerrainInfo ti)
 	{
-		this.data[p.X, p.Y].Terrace = terrace;
-		this.data[p.X, p.Y].CliffDistance = cliff_distance;
-		this.data[p.X, p.Y].Offset = offset;
+		this.data[p.X, p.Y] = ti with { Position = p };
 	}
 
 	public Contours Contours()
