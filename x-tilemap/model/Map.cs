@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
 using System.Linq;
+using System.Reflection;
 
 namespace DF.X.TileMap.Model;
 
@@ -40,6 +41,8 @@ public struct TerrainInfo
 		TERRACE_LEVEL_PLATEAU,
 		TERRACE_LEVEL_MOUNTAIN,
 	}
+
+	public Model.Ramp.Direction ValidRampFaces { get; internal set; }
 
 	public bool IsCliffEdge { get; internal set; }
 
