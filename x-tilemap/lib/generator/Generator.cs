@@ -58,6 +58,14 @@ public struct Config
   public float TerrainOceanBias = 0.5f;
 
   /// <summary>
+  /// TerrainRampDeformation represents how sensitive the contour line detection
+  /// algorithm is for finding ramp site candidates. This is a normalized value
+  /// in the closed interval [0, 1]. The higher the value, the more deformation
+  /// within a line segment is tolerated.
+  /// </summary>
+  public float TerrainRampDeformation = 0.25f;
+
+  /// <summary>
   /// Optional features of the map generation flow. All features should be on
   /// by default. Turning off features is useful for debugging.
   /// </summary>
@@ -173,7 +181,7 @@ public class Terrain
     List<ContourInfo> ds = [];
     foreach (ContourInfo contour in cs)
     {
-      ds.AddRange(Algorithms.LineDetector.Get(contour, c.Features.HasFlag(Features.FEATURE_X_DEBUG)));
+      ds.AddRange(Algorithms.LineDetector.Get(contour, 4 * c.TerrainRampDeformation * Algorithms.LineDetector.k_epsilon));
     }
 
     var es = ds.Where(c => c.Segment.Count >= 5).ToList();
