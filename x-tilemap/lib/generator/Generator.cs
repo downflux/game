@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using DF.X.TileMap.Model;
-using Godot;
 
 namespace DF.X.TileMap.Lib.Generator;
 
@@ -38,16 +37,23 @@ public struct Config
 	/// <summary>
 	/// TerrainElevationBias represents the preference for low or high terraces
 	/// during terrace generation. This is a normalized value in the closed
-	/// interval [0, 1]. A lower value will generate lower terraces more
+	/// interval <c>[0, 1]</c>. A lower value will generate lower terraces more
 	/// frequently.
 	/// </summary>
 	public float TerrainElevationBias = 0.5f;
 
 	/// <summary>
+	/// TerrainTerraceSize represents the relative size of the peaks generated
+	/// by the terrace noise function. This is a normalized value in the closed
+	/// interval <c>[0, 1]</c>. A lower level will generate smaller terraces.
+	/// </summary>
+	public float TerrainTerraceSize = 0.5f;
+
+	/// <summary>
 	/// TerrainOceanBias represents the preference for more or less oceans during
 	/// terrace generation. This is on top of the bodies of water generated
 	/// normally. Oceans may be adjacent to all terrace levels below the mountain
-	/// peak. This is a normalized value in the closed interval [0, 1]. A lower
+	/// peak. This is a normalized value in the closed interval <c>[0, 1]</c>. A lower
 	/// value will generate less oceans.
 	/// </summary>
 	public float TerrainOceanBias = 0.5f;
@@ -55,8 +61,8 @@ public struct Config
 	/// <summary>
 	/// TerrainRampDeformation represents how sensitive the contour line detection
 	/// algorithm is for finding ramp site candidates. This is a normalized value
-	/// in the closed interval [0, 1]. The higher the value, the more deformation
-	/// within a line segment is tolerated.
+	/// in the closed interval <c>[0, 1]</c>. The higher the value, the more
+	/// deformation within a line segment is tolerated.
 	/// </summary>
 	public float TerrainRampDeformation = 0.25f;
 
@@ -72,6 +78,17 @@ public struct Config
 	public Config()
 	{
 	}
+
+	public static Config Clamp(Config c)
+	{
+		return c with
+		{
+			TerrainElevationBias = Godot.Mathf.Clamp(c.TerrainElevationBias, 0, 1),
+			TerrainTerraceSize = Godot.Mathf.Clamp(c.TerrainTerraceSize, 0, 1),
+			TerrainOceanBias = Godot.Mathf.Clamp(c.TerrainOceanBias, 0, 1),
+			TerrainRampDeformation = Godot.Mathf.Clamp(c.TerrainRampDeformation, 0, 1),
+		};
+	}
 }
 
 /// <summary>
@@ -80,6 +97,9 @@ public struct Config
 /// 
 /// Creating e.g. resource fields, buildings, and bridges are not in-scope for
 /// this generator.
+/// 
+/// Noise generator params may be explored using
+/// https://auburn.github.io/FastNoiseLite/.
 /// </summary>
 public class Terrain
 {
@@ -91,6 +111,7 @@ public class Terrain
 	/// </summary>
 	private static readonly float k_elevation_bias_weight = 3f;
 	private static readonly float k_ocean_bias_weight = 3f;
+	private static readonly float k_terrace_size_weight = 2.1f;
 
 	private static readonly int k_min_ramp_width = 5;
 
@@ -112,10 +133,18 @@ public class Terrain
 
 	public void Generate(Model.Map m, Config c)
 	{
+		c = Config.Clamp(c);
+
 		this.random.Seed = c.Seed;
 		this.ocean_noise.Seed = (int)this.random.Randi();
 		this.terrace_noise.Seed = (int)this.random.Randi();
 		this.offset_noise.Seed = (int)this.random.Randi();
+
+		this.terrace_noise.Frequency = Godot.Mathf.Pow(k_terrace_size_weight, 1 - c.TerrainTerraceSize);
+
+		float x = 1 - c.TerrainTerraceSize;
+		float k = Terrain.k_terrace_size_weight;
+		this.terrace_noise.Frequency = 0.01f * (1.0f - Godot.Mathf.Exp(-k * x)) / (1.0f - Godot.Mathf.Exp(-k));
 
 		this.SetTerrace(m, c);
 
@@ -176,7 +205,9 @@ public class Terrain
 		List<ContourInfo> ds = [];
 		foreach (ContourInfo contour in cs)
 		{
-			ds.AddRange(Algorithms.LineDetector.Get(contour, 4 * c.TerrainRampDeformation * Algorithms.LineDetector.k_epsilon));
+			ds.AddRange(Algorithms.LineDetector.Get(
+				contour,
+				4 * c.TerrainRampDeformation * Algorithms.LineDetector.k_epsilon));
 		}
 
 		var es = ds.Where(c => c.Segment.Count >= 5).ToList();
@@ -283,7 +314,7 @@ public class Terrain
 	{
 		foreach (Model.TerrainInfo ti in Model.Terrain.ForEach(m.Terrain()))
 		{
-			float ocean_bias = Godot.Mathf.Lerp(-1, 1, (1 - c.TerrainOceanBias));
+			float ocean_bias = Godot.Mathf.Lerp(-1, 1, 1 - c.TerrainOceanBias);
 			float on = this.ocean_noise.GetNoise2D(ti.Position.X, ti.Position.Y);
 			float normalized_on = Godot.Mathf.InverseLerp(-1, 1, on);
 			float p = Godot.Mathf.Pow(
