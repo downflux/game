@@ -11,131 +11,131 @@ namespace DF.X.TileMap.Tests.Lib.Algorithms;
 [TestSuite]
 public class ContourTest
 {
-  private static bool[,] ToBool(int[,] data, List<Godot.Vector2I>? aux = null)
-  {
-    bool[,] result = new bool[data.GetLength(0), data.GetLength(1)];
-    for (int i = 0; i < data.GetLength(0); i++)
-    {
-      for (int j = 0; j < data.GetLength(1); j++)
-      {
-        result[i, j] = data[i, j] > 0;
-      }
-    }
+	private static bool[,] ToBool(int[,] data, List<Godot.Vector2I>? aux = null)
+	{
+		bool[,] result = new bool[data.GetLength(0), data.GetLength(1)];
+		for (int i = 0; i < data.GetLength(0); i++)
+		{
+			for (int j = 0; j < data.GetLength(1); j++)
+			{
+				result[i, j] = data[i, j] > 0;
+			}
+		}
 
-    aux ??= new();
-    foreach (Vector2I p in aux)
-    {
-      result[p.X, p.Y] = true;
-    }
+		aux ??= new();
+		foreach (Vector2I p in aux)
+		{
+			result[p.X, p.Y] = true;
+		}
 
-    return result;
-  }
+		return result;
+	}
 
-  [TestCase]
-  [RequireGodotRuntime]
-  public void TestGet()
-  {
-    var configs = new (string name, int[,] data, List<Godot.Vector2I>? aux, List<List<Vector2I>> want)[]
-    {
-      (
-        "Orphan",
-        new int[3, 3]
-        {
-          { 0, 0, 0 },
-          { 0, 1, 0 },
-          { 0, 0, 0 },
-        },
-        null,
-        [[new (1, 1)]]
-      ),
-      (
-        "Line/Diagonal",
-        new int[5, 5]
-        {
-          { 0, 0, 0, 0, 0 },
-          { 0, 1, 0, 0, 0 },
-          { 0, 0, 1, 0, 0 },
-          { 0, 0, 0, 1, 0 },
-          { 0, 0, 0, 0, 0 },
-        },
-        null,
-        [[new (1, 1), new (2, 2), new (3, 3)]]
-      ),
-      (
-        "Line/Odd",
-        new int[3, 5]
-        {
-          { 0, 0, 0, 0, 0 },
-          { 0, 1, 1, 1, 0 },
-          { 0, 0, 0, 0, 0 },
-        },
-        null,
-        [[new (1, 1), new (1, 2), new (1, 3)]]
-      ),
-      (
-        "Line/Even",
-        new int[3, 6]
-        {
-          { 0, 0, 0, 0, 0, 0 },
-          { 0, 1, 1, 1, 1, 0 },
-          { 0, 0, 0, 0, 0, 0 },
-        },
-        null,
-        [[new (1, 1), new (1, 2), new (1, 3), new(1, 4)]]
-      ),
-      (
+	[TestCase]
+	[RequireGodotRuntime]
+	public void TestGet()
+	{
+		var configs = new (string name, int[,] data, List<Godot.Vector2I>? aux, List<List<Vector2I>> want)[]
+		{
+			(
+				"Orphan",
+				new int[3, 3]
+				{
+					{ 0, 0, 0 },
+					{ 0, 1, 0 },
+					{ 0, 0, 0 },
+				},
+				null,
+				[[new (1, 1)]]
+			),
+			(
+				"Line/Diagonal",
+				new int[5, 5]
+				{
+					{ 0, 0, 0, 0, 0 },
+					{ 0, 1, 0, 0, 0 },
+					{ 0, 0, 1, 0, 0 },
+					{ 0, 0, 0, 1, 0 },
+					{ 0, 0, 0, 0, 0 },
+				},
+				null,
+				[[new (1, 1), new (2, 2), new (3, 3)]]
+			),
+			(
+				"Line/Odd",
+				new int[3, 5]
+				{
+					{ 0, 0, 0, 0, 0 },
+					{ 0, 1, 1, 1, 0 },
+					{ 0, 0, 0, 0, 0 },
+				},
+				null,
+				[[new (1, 1), new (1, 2), new (1, 3)]]
+			),
+			(
+				"Line/Even",
+				new int[3, 6]
+				{
+					{ 0, 0, 0, 0, 0, 0 },
+					{ 0, 1, 1, 1, 1, 0 },
+					{ 0, 0, 0, 0, 0, 0 },
+				},
+				null,
+				[[new (1, 1), new (1, 2), new (1, 3), new(1, 4)]]
+			),
+			(
         // 0 0 0 0
         // 0 0 1 0
         // 0 s 0 0
         // 0 0 0 0
         "Diagonal/Pinch",
-        new int[4, 4],
-        [new (2, 1), new (1, 2)],
-        [[new (1, 2), new (2, 1)]]
-      ),
-      (
+				new int[4, 4],
+				[new (2, 1), new (1, 2)],
+				[[new (1, 2), new (2, 1)]]
+			),
+			(
         // 0 0 0 0
         // 0 s 1 0
         // 0 0 1 0
         // 0 0 0 0
         "Concave/L",
-        new int[4, 4],
-        [new (1, 1), new (2, 1), new (2, 2)],
-        [[new (1, 1), new (2, 2), new (2, 1)]]
-      ),
-      (
+				new int[4, 4],
+				[new (1, 1), new (2, 1), new (2, 2)],
+				[[new (1, 1), new (2, 2), new (2, 1)]]
+			),
+			(
         // 0 0 0 0
         // 0 1 1 0
         // 0 s 1 0
         // 0 0 0 0
         "Box/Small",
-        new int[4, 4],
-        [
-          new (1, 1),
-          new (1, 2),
-          new (2, 2),
-          new (2, 1),
-        ],
-        [[new (1, 1), new (1, 2), new (2, 2), new (2, 1)]]
-      ),
-      (
+				new int[4, 4],
+				[
+					new (1, 1),
+					new (1, 2),
+					new (2, 2),
+					new (2, 1),
+				],
+				[[new (1, 1), new (1, 2), new (2, 2), new (2, 1)]]
+			),
+			(
         // 0 0 0 0
         // 0 1 1 0
         // 0 1 1 0
         // 0 1 0 0
         // 0 0 0 0
         "Penninsula",
-        new int[4, 5],
-        [
-          new (1, 1),
-          new (1, 2),
-          new (1, 3),
-          new (2, 2),
-          new (2, 3),
-        ],
-        [[new (1, 1), new (1, 2), new (1, 3), new (2, 3), new (2, 2)]]
-      ),
-      (
+				new int[4, 5],
+				[
+					new (1, 1),
+					new (1, 2),
+					new (1, 3),
+					new (2, 2),
+					new (2, 3),
+				],
+				[[new (1, 1), new (1, 2), new (1, 3), new (2, 3), new (2, 2)]]
+			),
+			(
         // 0 0 0 0 0 0
         // 0 0 0 1 1 0
         // 0 0 0 1 1 0
@@ -143,22 +143,22 @@ public class ContourTest
         // 0 1 1 0 0 0
         // 0 0 0 0 0 0
         "Pinch/Large",
-        new int[6, 6],
-        new List<Vector2I>{
-          new (3, 1),
-          new (4, 1),
-          new (3, 2),
-          new (4, 2),
-          new (1, 3),
-          new (2, 3),
-          new (1, 4),
-          new (2, 4),
-        },
-        [[
-          new (1, 3), new (1, 4), new (2, 4), new (2, 3),  // Cross over
+				new int[6, 6],
+				new List<Vector2I>{
+					new (3, 1),
+					new (4, 1),
+					new (3, 2),
+					new (4, 2),
+					new (1, 3),
+					new (2, 3),
+					new (1, 4),
+					new (2, 4),
+				},
+				[[
+					new (1, 3), new (1, 4), new (2, 4), new (2, 3),  // Cross over
           new (3, 2), new (4, 2), new (4, 1), new (3, 1)]]
-      ),
-      (
+			),
+			(
         // Check that if we make contact with a line segment from the middle,
         // both sides of the line segment are merged in the returned contour.
         // 0 0 0 0 0 0 0
@@ -168,20 +168,20 @@ public class ContourTest
         // 0 0 1 1 0 0 0
         // 0 0 0 0 0 0 0
         "MergeDirections",
-        new int[7, 6],
-        new List<Vector2I>
-        {
-          new (0, 3),
-          new (0, 4),
-          new (1, 2),
-          new (2, 1),
-          new (3, 1),
-          new (4, 2),
-          new (5, 2),
-        },
-        [[new (5, 2), new (4, 2), new (3, 1), new (2, 1), new (1, 2), new (0, 3), new (0, 4)]]
-      ),
-      (
+				new int[7, 6],
+				new List<Vector2I>
+				{
+					new (0, 3),
+					new (0, 4),
+					new (1, 2),
+					new (2, 1),
+					new (3, 1),
+					new (4, 2),
+					new (5, 2),
+				},
+				[[new (5, 2), new (4, 2), new (3, 1), new (2, 1), new (1, 2), new (0, 3), new (0, 4)]]
+			),
+			(
         // 0 0 0 0 0 0 0
         // 0 0 1 1 1 0 0
         // 0 0 1 0 1 0 0
@@ -189,30 +189,30 @@ public class ContourTest
         // 0 0 0 1 0 0 0
         // 0 0 0 0 0 0 0
         "Loop",
-        new int[7, 6],
-        new List<Vector2I>
-        {
-          new (2, 2),
-          new (3, 1),
-          new (4, 2),
-          new (2, 3),
-          new (4, 3),
-          new (2, 4),
-          new (3, 4),
-          new (4, 4),
-        },
-        [[
-          new (2, 2),
-          new (2, 3),
-          new (2, 4),
-          new (3, 4),
-          new (4, 4),
-          new (4, 3),
-          new (4, 2),
-          new (3, 1),
-        ]]
-      ),
-      (
+				new int[7, 6],
+				new List<Vector2I>
+				{
+					new (2, 2),
+					new (3, 1),
+					new (4, 2),
+					new (2, 3),
+					new (4, 3),
+					new (2, 4),
+					new (3, 4),
+					new (4, 4),
+				},
+				[[
+					new (2, 2),
+					new (2, 3),
+					new (2, 4),
+					new (3, 4),
+					new (4, 4),
+					new (4, 3),
+					new (4, 2),
+					new (3, 1),
+				]]
+			),
+			(
         // 0 0 0 0 0 0 0 0 0
         // 0 1 1 1 1 1 1 1 0
         // 0 1 0 0 0 0 0 1 0
@@ -223,95 +223,95 @@ public class ContourTest
         // 0 1 1 1 1 1 1 1 0
         // 0 0 0 0 0 0 0 0 0
         "Donut",
-        new int[9, 9],
-        new List<Vector2I>
-        {
+				new int[9, 9],
+				new List<Vector2I>
+				{
           // Outer loop.
           new (1, 1), new (1, 2), new (1, 3), new (1, 4), new (1, 5), new (1, 6), new (1, 7),
-          new (2, 7), new (3, 7), new (4, 7), new (5, 7), new (6, 7), new (7, 7),
-          new (7, 6), new (7, 5), new (7, 4), new (7, 3), new (7, 2), new (7, 1),
-          new (6, 1), new (5, 1), new (4, 1), new (3, 1), new (2, 1),
+					new (2, 7), new (3, 7), new (4, 7), new (5, 7), new (6, 7), new (7, 7),
+					new (7, 6), new (7, 5), new (7, 4), new (7, 3), new (7, 2), new (7, 1),
+					new (6, 1), new (5, 1), new (4, 1), new (3, 1), new (2, 1),
 
           // Inner loop.
           new (3, 3), new (3, 4), new (3, 5),
-          new (4, 5), new (5, 5),
-          new (5, 4), new (5, 3),
-          new (4, 3),
-        },
-        [[
-          new (1, 1), new (1, 2), new (1, 3), new (1, 4), new (1, 5), new (1, 6), new (1, 7),
-          new (2, 7), new (3, 7), new (4, 7), new (5, 7), new (6, 7), new (7, 7),
-          new (7, 6), new (7, 5), new (7, 4), new (7, 3), new (7, 2), new (7, 1),
-          new (6, 1), new (5, 1), new (4, 1), new (3, 1), new (2, 1),
-        ],
-        [
-          new (3, 3), new (3, 4), new (3, 5),
-          new (4, 5), new (5, 5),
-          new (5, 4), new (5, 3),
-          new (4, 3),
-        ]]
-      ),
-      (
+					new (4, 5), new (5, 5),
+					new (5, 4), new (5, 3),
+					new (4, 3),
+				},
+				[[
+					new (1, 1), new (1, 2), new (1, 3), new (1, 4), new (1, 5), new (1, 6), new (1, 7),
+					new (2, 7), new (3, 7), new (4, 7), new (5, 7), new (6, 7), new (7, 7),
+					new (7, 6), new (7, 5), new (7, 4), new (7, 3), new (7, 2), new (7, 1),
+					new (6, 1), new (5, 1), new (4, 1), new (3, 1), new (2, 1),
+				],
+				[
+					new (3, 3), new (3, 4), new (3, 5),
+					new (4, 5), new (5, 5),
+					new (5, 4), new (5, 3),
+					new (4, 3),
+				]]
+			),
+			(
         // 0 0 0 0 0
         // 0 1 1 1 0
         // 0 1 1 1 0
         // 0 1 1 1 0
         // 0 0 0 0 0
         "NoFill",
-        new int[5, 5],
-        new List<Vector2I>
-        {
-          new (1, 1), new (1, 2), new (1, 3),
-          new (2, 3), new (3, 3),
-          new (3, 2), new (3, 1),
-          new (2, 1),
+				new int[5, 5],
+				new List<Vector2I>
+				{
+					new (1, 1), new (1, 2), new (1, 3),
+					new (2, 3), new (3, 3),
+					new (3, 2), new (3, 1),
+					new (2, 1),
 
-          new (2, 2),
-        },
-        [[
-          new (1, 1), new (1, 2), new (1, 3),
-          new (2, 3), new (3, 3),
-          new (3, 2), new (3, 1),
-          new (2, 1),
-        ],
-        [
-          new (2, 2),
-        ]]
-      ),
-      (
+					new (2, 2),
+				},
+				[[
+					new (1, 1), new (1, 2), new (1, 3),
+					new (2, 3), new (3, 3),
+					new (3, 2), new (3, 1),
+					new (2, 1),
+				],
+				[
+					new (2, 2),
+				]]
+			),
+			(
         // 1 1 1
         // 1 0 1
         // 1 1 1
         "OOB",
-        new int[3, 3],
-        new List<Vector2I>
-        {
-          new (0, 0), new (0, 1), new (0, 2),
-          new (1, 2), new (2, 2),
-          new (2, 1), new (2, 0),
-          new (1, 0),
-        },
-        [[
-          new (0, 0), new (0, 1), new (0, 2),
-          new (1, 2), new (2, 2),
-          new (2, 1), new (2, 0),
-          new (1, 0),
-        ]]
-      ),
-    };
+				new int[3, 3],
+				new List<Vector2I>
+				{
+					new (0, 0), new (0, 1), new (0, 2),
+					new (1, 2), new (2, 2),
+					new (2, 1), new (2, 0),
+					new (1, 0),
+				},
+				[[
+					new (0, 0), new (0, 1), new (0, 2),
+					new (1, 2), new (2, 2),
+					new (2, 1), new (2, 0),
+					new (1, 0),
+				]]
+			),
+		};
 
-    foreach (var tc in configs)
-    {
-      var got = DF.X.TileMap.Lib.Algorithms.Contour.Get(ToBool(tc.data, tc.aux));
+		foreach (var tc in configs)
+		{
+			var got = DF.X.TileMap.Lib.Algorithms.Contour.Get(ToBool(tc.data, tc.aux));
 
-      bool s = (got.Count == tc.want.Count) && got.Zip(tc.want, (g, w) => g.SequenceEqual(w)).All(m => m);
-      string m = String.Format(
-          "{0}: Get() = {1}, want = {2}",
-          tc.name,
-          String.Join(", ", got.Select(c => String.Format("[{0}]", String.Join(", ", c)))),
-          String.Join(", ", tc.want.Select(c => String.Format("[{0}]", String.Join(", ", c))))
-      );
-      AssertThat(s).OverrideFailureMessage(m).IsTrue();
-    }
-  }
+			bool s = (got.Count == tc.want.Count) && got.Zip(tc.want, (g, w) => g.SequenceEqual(w)).All(m => m);
+			string m = String.Format(
+					"{0}: Get() = {1}, want = {2}",
+					tc.name,
+					String.Join(", ", got.Select(c => String.Format("[{0}]", String.Join(", ", c)))),
+					String.Join(", ", tc.want.Select(c => String.Format("[{0}]", String.Join(", ", c))))
+			);
+			AssertThat(s).OverrideFailureMessage(m).IsTrue();
+		}
+	}
 }

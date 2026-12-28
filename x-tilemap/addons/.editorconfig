@@ -1,0 +1,9 @@
+# To test, run
+#
+#   dotnet format --verify-no-changes
+
+root = true
+
+# Ignore third-party addons.
+[*]
+generated = true

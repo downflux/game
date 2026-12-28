@@ -10,45 +10,45 @@ namespace DF.X.TileMap.Model;
 /// </summary>
 public struct TerrainInfo
 {
-  /// <summary>
-  /// Terrace is the coarse-grain elevation level of a cell. Generally, this is
-  /// used to distinguish between "cliff" faces. A value of 0 represents a
-  /// body of water. Valid values are within the interval [0, inf).
-  /// </summary>
-  public int? Terrace { get; internal set; }
-  /// <summary>
-  /// CliffDistance is the Chebyshev distance to the nearest cliff of the same
-  /// terrace level.
-  /// 
-  /// Consider the terrace boundary
-  /// 
-  /// <code>
-  ///   1 1 2 2
-  /// </code>
-  /// 
-  /// Here, we will need to render a cliff sprite between the adjacent <c>1</c>
-  /// and <c>2</c> cells. The cliff distance for this will be
-  /// 
-  /// <code>
-  ///   1 0 0 1
-  /// </code>
-  /// </summary>
-  /// 
-  /// Valid values are within the interval [0, inf).
-  public int? CliffDistance { get; internal set; }
+	/// <summary>
+	/// Terrace is the coarse-grain elevation level of a cell. Generally, this is
+	/// used to distinguish between "cliff" faces. A value of 0 represents a
+	/// body of water. Valid values are within the interval [0, inf).
+	/// </summary>
+	public int? Terrace { get; internal set; }
+	/// <summary>
+	/// CliffDistance is the Chebyshev distance to the nearest cliff of the same
+	/// terrace level.
+	/// 
+	/// Consider the terrace boundary
+	/// 
+	/// <code>
+	///   1 1 2 2
+	/// </code>
+	/// 
+	/// Here, we will need to render a cliff sprite between the adjacent <c>1</c>
+	/// and <c>2</c> cells. The cliff distance for this will be
+	/// 
+	/// <code>
+	///   1 0 0 1
+	/// </code>
+	/// </summary>
+	/// 
+	/// Valid values are within the interval [0, inf).
+	public int? CliffDistance { get; internal set; }
 
-  /// <summary>
-  /// Offset is the height of the cell relative to its terrace.
-  /// </summary>
-  public int? Offset { get; internal set; }
+	/// <summary>
+	/// Offset is the height of the cell relative to its terrace.
+	/// </summary>
+	public int? Offset { get; internal set; }
 
-  /// <summary>
-  /// We will treat position as the same rendered order, i.e. positive y values
-  /// are oriented south.
-  /// </summary>
-  public Godot.Vector2I Position { get; internal set; }
+	/// <summary>
+	/// We will treat position as the same rendered order, i.e. positive y values
+	/// are oriented south.
+	/// </summary>
+	public Godot.Vector2I Position { get; internal set; }
 
-  public TerrainInfo() { }
+	public TerrainInfo() { }
 }
 
 /// <summary>
@@ -58,156 +58,156 @@ public struct TerrainInfo
 /// </summary>
 public struct ContourInfo
 {
-  public enum Face
-  {
-    FACE_NONE,
-    FACE_NORTH,
-    FACE_NORTHEAST,
-    FACE_EAST,
-    FACE_SOUTHEAST,
-    FACE_SOUTH,
-    FACE_SOUTHWEST,
-    FACE_WEST,
-    FACE_NORTHWEST,
-  }
+	public enum Face
+	{
+		FACE_NONE,
+		FACE_NORTH,
+		FACE_NORTHEAST,
+		FACE_EAST,
+		FACE_SOUTHEAST,
+		FACE_SOUTH,
+		FACE_SOUTHWEST,
+		FACE_WEST,
+		FACE_NORTHWEST,
+	}
 
-  public int Source { get; internal set; }
-  public int Target { get; internal set; }
-  public Face Open { get; internal set; }
-  public List<Godot.Vector2I> Segment { get; internal set; } = new();
+	public int Source { get; internal set; }
+	public int Target { get; internal set; }
+	public Face Open { get; internal set; }
+	public List<Godot.Vector2I> Segment { get; internal set; } = new();
 
-  public ContourInfo() { }
+	public ContourInfo() { }
 }
 
 public class Contours
 {
-  private List<ContourInfo> contours = new();
+	private List<ContourInfo> contours = new();
 
-  internal void Set(List<ContourInfo> contours)
-  {
-    this.contours = contours.Select(c => c with { }).ToList();
-  }
+	internal void Set(List<ContourInfo> contours)
+	{
+		this.contours = contours.Select(c => c with { }).ToList();
+	}
 
-  public static IEnumerable<ContourInfo> ForEach(Contours source)
-  {
-    foreach (ContourInfo c in source.contours)
-    {
-      yield return c;
-    }
-  }
+	public static IEnumerable<ContourInfo> ForEach(Contours source)
+	{
+		foreach (ContourInfo c in source.contours)
+		{
+			yield return c;
+		}
+	}
 
-  internal void Clear()
-  {
-    this.contours = new();
-  }
+	internal void Clear()
+	{
+		this.contours = new();
+	}
 }
 
 public class Terrain
 {
-  [Flags]
-  public enum ForEachNeighborFeatures
-  {
-    FEATURE_NONE = 0,
-    FEATURE_ORTHOGONAL = 1 << 1,
-    FEATURE_DIAGONAL = 1 << 2,
-    FEATURE_DEFAULT = FEATURE_NONE | FEATURE_ORTHOGONAL | FEATURE_DIAGONAL,
-  }
+	[Flags]
+	public enum ForEachNeighborFeatures
+	{
+		FEATURE_NONE = 0,
+		FEATURE_ORTHOGONAL = 1 << 1,
+		FEATURE_DIAGONAL = 1 << 2,
+		FEATURE_DEFAULT = FEATURE_NONE | FEATURE_ORTHOGONAL | FEATURE_DIAGONAL,
+	}
 
-  public Godot.Vector2I D { get; internal set; }
-  private TerrainInfo[,] data;
-  private Contours contours = new();
-  public Terrain(Godot.Vector2I d)
-  {
-    this.D = d;
-    this.data = new TerrainInfo[d.X, d.Y];
-    this.Clear();
-  }
+	public Godot.Vector2I D { get; internal set; }
+	private TerrainInfo[,] data;
+	private Contours contours = new();
+	public Terrain(Godot.Vector2I d)
+	{
+		this.D = d;
+		this.data = new TerrainInfo[d.X, d.Y];
+		this.Clear();
+	}
 
-  /// <summary>
-  /// Set sets the terrain information for a specific cell.
-  /// 
-  /// DownFlux assumes this data is immutable after initial construction.
-  /// </summary>
-  public void Set(
-    Godot.Vector2I p,
-    int? terrace,
-    int? cliff_distance,
-    int? offset)
-  {
-    this.data[p.X, p.Y].Terrace = terrace;
-    this.data[p.X, p.Y].CliffDistance = cliff_distance;
-    this.data[p.X, p.Y].Offset = offset;
-  }
+	/// <summary>
+	/// Set sets the terrain information for a specific cell.
+	/// 
+	/// DownFlux assumes this data is immutable after initial construction.
+	/// </summary>
+	public void Set(
+		Godot.Vector2I p,
+		int? terrace,
+		int? cliff_distance,
+		int? offset)
+	{
+		this.data[p.X, p.Y].Terrace = terrace;
+		this.data[p.X, p.Y].CliffDistance = cliff_distance;
+		this.data[p.X, p.Y].Offset = offset;
+	}
 
-  public Contours Contours()
-  {
-    return this.contours;
-  }
+	public Contours Contours()
+	{
+		return this.contours;
+	}
 
-  public TerrainInfo Get(Godot.Vector2I p)
-  {
-    return this.data[p.X, p.Y];
-  }
+	public TerrainInfo Get(Godot.Vector2I p)
+	{
+		return this.data[p.X, p.Y];
+	}
 
-  public static IEnumerable<TerrainInfo> ForEach(Terrain source, Godot.Vector2I start = new())
-  {
-    for (int i = start.X; i < source.data.GetLength(0); i++)
-    {
-      for (int j = start.Y; j < source.data.GetLength(1); j++)
-      {
-        yield return source.Get(new Godot.Vector2I(i, j));
-      }
-    }
-  }
+	public static IEnumerable<TerrainInfo> ForEach(Terrain source, Godot.Vector2I start = new())
+	{
+		for (int i = start.X; i < source.data.GetLength(0); i++)
+		{
+			for (int j = start.Y; j < source.data.GetLength(1); j++)
+			{
+				yield return source.Get(new Godot.Vector2I(i, j));
+			}
+		}
+	}
 
-  public static IEnumerable<TerrainInfo> ForEachNeighbor(
-    Terrain source,
-    Godot.Vector2I p,
-    Terrain.ForEachNeighborFeatures features = Terrain.ForEachNeighborFeatures.FEATURE_DEFAULT)
-  {
-    for (int i = -1; i <= 1; i++)
-    {
-      for (int j = -1; j <= 1; j++)
-      {
-        if (!features.HasFlag(ForEachNeighborFeatures.FEATURE_ORTHOGONAL) && i * i + j * j == 1)
-        {
-          continue;
-        }
+	public static IEnumerable<TerrainInfo> ForEachNeighbor(
+		Terrain source,
+		Godot.Vector2I p,
+		Terrain.ForEachNeighborFeatures features = Terrain.ForEachNeighborFeatures.FEATURE_DEFAULT)
+	{
+		for (int i = -1; i <= 1; i++)
+		{
+			for (int j = -1; j <= 1; j++)
+			{
+				if (!features.HasFlag(ForEachNeighborFeatures.FEATURE_ORTHOGONAL) && i * i + j * j == 1)
+				{
+					continue;
+				}
 
-        if (!features.HasFlag(ForEachNeighborFeatures.FEATURE_DIAGONAL) && i * i + j * j == 2)
-        {
-          continue;
-        }
+				if (!features.HasFlag(ForEachNeighborFeatures.FEATURE_DIAGONAL) && i * i + j * j == 2)
+				{
+					continue;
+				}
 
-        if (i == 0 && j == 0)
-        {
-          continue;
-        }
+				if (i == 0 && j == 0)
+				{
+					continue;
+				}
 
-        // OOB
-        if (p.X + i < 0 || p.X + i >= source.D.X || p.Y + j < 0 || p.Y + j >= source.D.Y)
-        {
-          continue;
-        }
-        yield return source.Get(new Godot.Vector2I(p.X + i, p.Y + j));
-      }
-    }
-  }
+				// OOB
+				if (p.X + i < 0 || p.X + i >= source.D.X || p.Y + j < 0 || p.Y + j >= source.D.Y)
+				{
+					continue;
+				}
+				yield return source.Get(new Godot.Vector2I(p.X + i, p.Y + j));
+			}
+		}
+	}
 
-  internal void Clear()
-  {
-    this.contours.Clear();
-    for (int i = 0; i < this.data.GetLength(0); i++)
-    {
-      for (int j = 0; j < this.data.GetLength(1); j++)
-      {
-        this.data[i, j] = new TerrainInfo
-        {
-          Position = new Godot.Vector2I(i, j),
-        };
-      }
-    }
-  }
+	internal void Clear()
+	{
+		this.contours.Clear();
+		for (int i = 0; i < this.data.GetLength(0); i++)
+		{
+			for (int j = 0; j < this.data.GetLength(1); j++)
+			{
+				this.data[i, j] = new TerrainInfo
+				{
+					Position = new Godot.Vector2I(i, j),
+				};
+			}
+		}
+	}
 }
 
 /// <summary>
@@ -222,18 +222,18 @@ public class Terrain
 /// </summary>
 public class Map
 {
-  public Terrain terrain;
+	public Terrain terrain;
 
-  public Map(Godot.Vector2I d)
-  {
-    this.terrain = new(d);
-  }
+	public Map(Godot.Vector2I d)
+	{
+		this.terrain = new(d);
+	}
 
-  public void Clear()
-  {
-    this.terrain.Clear();
-  }
+	public void Clear()
+	{
+		this.terrain.Clear();
+	}
 
-  public Godot.Vector2I D() => this.terrain.D;
-  public Terrain Terrain() => this.terrain;
+	public Godot.Vector2I D() => this.terrain.D;
+	public Terrain Terrain() => this.terrain;
 }

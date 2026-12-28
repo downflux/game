@@ -9,12 +9,12 @@ namespace DF.X.TileMap.Lib.Generator;
 [Flags]
 public enum Features
 {
-  FEATURE_NONE = 0,
-  FEATURE_TERRACE_SMOOTHING = 1 << 1,
-  FEATURE_TERRACE_OFFSET = 1 << 2,
-  FEATURE_TERRACE_OCEAN = 1 << 3,
-  FEATURE_GENERATE_RAMP = 1 << 4,
-  FEATURE_X_DEBUG = 1 << 5,
+	FEATURE_NONE = 0,
+	FEATURE_TERRACE_SMOOTHING = 1 << 1,
+	FEATURE_TERRACE_OFFSET = 1 << 2,
+	FEATURE_TERRACE_OCEAN = 1 << 3,
+	FEATURE_GENERATE_RAMP = 1 << 4,
+	FEATURE_X_DEBUG = 1 << 5,
 }
 
 /// <summary>
@@ -25,58 +25,58 @@ public enum Features
 /// </summary>
 public struct Config
 {
-  /// <summary>
-  /// TODO(minkezhang): Add Terrace enum and use that for terrace grid.
-  /// </summary>
-  public readonly int TerrainNTerraces = 4;
+	/// <summary>
+	/// TODO(minkezhang): Add Terrace enum and use that for terrace grid.
+	/// </summary>
+	public readonly int TerrainNTerraces = 4;
 
-  /// <summary>
-  /// TerrainMaxTerraceVariation represents the maximum relative elevation
-  /// change with respect to a terrace. Setting to <c>2</c> means the height
-  /// delta is in the closed interval <c>[-2, 2]</c>.
-  /// </summary>
-  public readonly int TerrainMaxTerraceVariation = 2;
-  public readonly int TerrainTerraceElevation = 5;
+	/// <summary>
+	/// TerrainMaxTerraceVariation represents the maximum relative elevation
+	/// change with respect to a terrace. Setting to <c>2</c> means the height
+	/// delta is in the closed interval <c>[-2, 2]</c>.
+	/// </summary>
+	public readonly int TerrainMaxTerraceVariation = 2;
+	public readonly int TerrainTerraceElevation = 5;
 
-  public ulong Seed = 0;
+	public ulong Seed = 0;
 
-  /// <summary>
-  /// TerrainElevationBias represents the preference for low or high terraces
-  /// during terrace generation. This is a normalized value in the closed
-  /// interval [0, 1]. A lower value will generate lower terraces more
-  /// frequently.
-  /// </summary>
-  public float TerrainElevationBias = 0.5f;
+	/// <summary>
+	/// TerrainElevationBias represents the preference for low or high terraces
+	/// during terrace generation. This is a normalized value in the closed
+	/// interval [0, 1]. A lower value will generate lower terraces more
+	/// frequently.
+	/// </summary>
+	public float TerrainElevationBias = 0.5f;
 
-  /// <summary>
-  /// TerrainOceanBias represents the preference for more or less oceans during
-  /// terrace generation. This is on top of the bodies of water generated
-  /// normally. Oceans may be adjacent to all terrace levels below the mountain
-  /// peak. This is a normalized value in the closed interval [0, 1]. A lower
-  /// value will generate less oceans.
-  /// </summary>
-  public float TerrainOceanBias = 0.5f;
+	/// <summary>
+	/// TerrainOceanBias represents the preference for more or less oceans during
+	/// terrace generation. This is on top of the bodies of water generated
+	/// normally. Oceans may be adjacent to all terrace levels below the mountain
+	/// peak. This is a normalized value in the closed interval [0, 1]. A lower
+	/// value will generate less oceans.
+	/// </summary>
+	public float TerrainOceanBias = 0.5f;
 
-  /// <summary>
-  /// TerrainRampDeformation represents how sensitive the contour line detection
-  /// algorithm is for finding ramp site candidates. This is a normalized value
-  /// in the closed interval [0, 1]. The higher the value, the more deformation
-  /// within a line segment is tolerated.
-  /// </summary>
-  public float TerrainRampDeformation = 0.25f;
+	/// <summary>
+	/// TerrainRampDeformation represents how sensitive the contour line detection
+	/// algorithm is for finding ramp site candidates. This is a normalized value
+	/// in the closed interval [0, 1]. The higher the value, the more deformation
+	/// within a line segment is tolerated.
+	/// </summary>
+	public float TerrainRampDeformation = 0.25f;
 
-  /// <summary>
-  /// Optional features of the map generation flow. All features should be on
-  /// by default. Turning off features is useful for debugging.
-  /// </summary>
-  public Features Features =
-    Features.FEATURE_TERRACE_SMOOTHING |
-    Features.FEATURE_TERRACE_OFFSET |
-    Features.FEATURE_TERRACE_OCEAN |
-    Features.FEATURE_GENERATE_RAMP;
-  public Config()
-  {
-  }
+	/// <summary>
+	/// Optional features of the map generation flow. All features should be on
+	/// by default. Turning off features is useful for debugging.
+	/// </summary>
+	public Features Features =
+		Features.FEATURE_TERRACE_SMOOTHING |
+		Features.FEATURE_TERRACE_OFFSET |
+		Features.FEATURE_TERRACE_OCEAN |
+		Features.FEATURE_GENERATE_RAMP;
+	public Config()
+	{
+	}
 }
 
 /// <summary>
@@ -88,344 +88,344 @@ public struct Config
 /// </summary>
 public class Terrain
 {
-  /// <summary>
-  /// k_elevation_bias_weight is a constant used to control the strength of the
-  /// elevation bias. This value is used tocontrol how responsive the terracing
-  /// generation is affected by the bias. Values are within the open interval
-  /// (0, inf), but sensible values should be within (1, 10].
-  /// </summary>
-  private static readonly float k_elevation_bias_weight = 3f;
-  private static readonly float k_ocean_bias_weight = 3f;
+	/// <summary>
+	/// k_elevation_bias_weight is a constant used to control the strength of the
+	/// elevation bias. This value is used tocontrol how responsive the terracing
+	/// generation is affected by the bias. Values are within the open interval
+	/// (0, inf), but sensible values should be within (1, 10].
+	/// </summary>
+	private static readonly float k_elevation_bias_weight = 3f;
+	private static readonly float k_ocean_bias_weight = 3f;
 
-  private static readonly int k_min_ramp_width = 5;
+	private static readonly int k_min_ramp_width = 5;
 
-  private readonly Godot.RandomNumberGenerator random = new();
-  private readonly Godot.FastNoiseLite ocean_noise = new();
-  private readonly Godot.FastNoiseLite terrace_noise = new();
-  private readonly Godot.FastNoiseLite offset_noise = new();
+	private readonly Godot.RandomNumberGenerator random = new();
+	private readonly Godot.FastNoiseLite ocean_noise = new();
+	private readonly Godot.FastNoiseLite terrace_noise = new();
+	private readonly Godot.FastNoiseLite offset_noise = new();
 
-  public Terrain()
-  {
-    this.terrace_noise.NoiseType = Godot.FastNoiseLite.NoiseTypeEnum.SimplexSmooth;
+	public Terrain()
+	{
+		this.terrace_noise.NoiseType = Godot.FastNoiseLite.NoiseTypeEnum.SimplexSmooth;
 
-    this.offset_noise.NoiseType = Godot.FastNoiseLite.NoiseTypeEnum.Perlin;
-    this.offset_noise.Frequency = 0.07f;
-    this.offset_noise.FractalType = Godot.FastNoiseLite.FractalTypeEnum.Fbm;
-    this.offset_noise.FractalLacunarity = 2.7f;
-    this.offset_noise.FractalWeightedStrength = 0.75f;
-  }
+		this.offset_noise.NoiseType = Godot.FastNoiseLite.NoiseTypeEnum.Perlin;
+		this.offset_noise.Frequency = 0.07f;
+		this.offset_noise.FractalType = Godot.FastNoiseLite.FractalTypeEnum.Fbm;
+		this.offset_noise.FractalLacunarity = 2.7f;
+		this.offset_noise.FractalWeightedStrength = 0.75f;
+	}
 
-  public void Generate(Model.Map m, Config c)
-  {
-    this.random.Seed = c.Seed;
-    this.ocean_noise.Seed = (int)this.random.Randi();
-    this.terrace_noise.Seed = (int)this.random.Randi();
-    this.offset_noise.Seed = (int)this.random.Randi();
+	public void Generate(Model.Map m, Config c)
+	{
+		this.random.Seed = c.Seed;
+		this.ocean_noise.Seed = (int)this.random.Randi();
+		this.terrace_noise.Seed = (int)this.random.Randi();
+		this.offset_noise.Seed = (int)this.random.Randi();
 
-    this.SetTerrace(m, c);
+		this.SetTerrace(m, c);
 
-    this.SetCliffDistance(m, c);
+		this.SetCliffDistance(m, c);
 
-    if (c.Features.HasFlag(Features.FEATURE_GENERATE_RAMP))
-    {
-      this.GenerateRamp(m, c);
-    }
+		if (c.Features.HasFlag(Features.FEATURE_GENERATE_RAMP))
+		{
+			this.GenerateRamp(m, c);
+		}
 
-    if (c.Features.HasFlag(Features.FEATURE_TERRACE_OFFSET))
-    {
-      this.SetOffset(m, c);
-    }
-  }
+		if (c.Features.HasFlag(Features.FEATURE_TERRACE_OFFSET))
+		{
+			this.SetOffset(m, c);
+		}
+	}
 
-  private void GenerateRamp(Model.Map m, Config c)
-  {
-    List<Model.ContourInfo> cs = [];
+	private void GenerateRamp(Model.Map m, Config c)
+	{
+		List<Model.ContourInfo> cs = [];
 
-    // TODO(minkezhang): Filter by orientation as well.
-    for (int target = 0; target < c.TerrainNTerraces; target++)
-    {
-      for (int source = target + 1; source < c.TerrainNTerraces; source++)
-      {
-        bool[,] mask = new bool[m.Terrain().D.X, m.Terrain().D.Y];
+		// TODO(minkezhang): Filter by orientation as well.
+		for (int target = 0; target < c.TerrainNTerraces; target++)
+		{
+			for (int source = target + 1; source < c.TerrainNTerraces; source++)
+			{
+				bool[,] mask = new bool[m.Terrain().D.X, m.Terrain().D.Y];
 
-        foreach (Model.TerrainInfo ti in Model.Terrain.ForEach(m.Terrain()))
-        {
-          if (ti.Terrace != source || ti.CliffDistance > 0)
-          {
-            continue;
-          }
+				foreach (Model.TerrainInfo ti in Model.Terrain.ForEach(m.Terrain()))
+				{
+					if (ti.Terrace != source || ti.CliffDistance > 0)
+					{
+						continue;
+					}
 
-          foreach (Model.TerrainInfo n in Model.Terrain.ForEachNeighbor(m.Terrain(), ti.Position, Model.Terrain.ForEachNeighborFeatures.FEATURE_ORTHOGONAL))
-          {
-            mask[ti.Position.X, ti.Position.Y] |= n.Terrace == target;
-          }
-        }
+					foreach (Model.TerrainInfo n in Model.Terrain.ForEachNeighbor(m.Terrain(), ti.Position, Model.Terrain.ForEachNeighborFeatures.FEATURE_ORTHOGONAL))
+					{
+						mask[ti.Position.X, ti.Position.Y] |= n.Terrace == target;
+					}
+				}
 
-        foreach (List<Godot.Vector2I> s in Lib.Algorithms.Contour.Get(mask))
-        {
-          if (s.Count < Generator.Terrain.k_min_ramp_width)
-          {
-            continue;
-          }
-          cs.Add(new Model.ContourInfo
-          {
-            Source = source,
-            Target = target,
-            Open = Model.ContourInfo.Face.FACE_NONE,
-            Segment = s,
-          });
-        }
-      }
-    }
+				foreach (List<Godot.Vector2I> s in Lib.Algorithms.Contour.Get(mask))
+				{
+					if (s.Count < Generator.Terrain.k_min_ramp_width)
+					{
+						continue;
+					}
+					cs.Add(new Model.ContourInfo
+					{
+						Source = source,
+						Target = target,
+						Open = Model.ContourInfo.Face.FACE_NONE,
+						Segment = s,
+					});
+				}
+			}
+		}
 
-    List<ContourInfo> ds = [];
-    foreach (ContourInfo contour in cs)
-    {
-      ds.AddRange(Algorithms.LineDetector.Get(contour, 4 * c.TerrainRampDeformation * Algorithms.LineDetector.k_epsilon));
-    }
+		List<ContourInfo> ds = [];
+		foreach (ContourInfo contour in cs)
+		{
+			ds.AddRange(Algorithms.LineDetector.Get(contour, 4 * c.TerrainRampDeformation * Algorithms.LineDetector.k_epsilon));
+		}
 
-    var es = ds.Where(c => c.Segment.Count >= 5).ToList();
-    m.Terrain().Contours().Set(es);
+		var es = ds.Where(c => c.Segment.Count >= 5).ToList();
+		m.Terrain().Contours().Set(es);
 
-    // TODO(minkezhang): Filter contours by face.
-  }
+		// TODO(minkezhang): Filter contours by face.
+	}
 
-  /// <summary>
-  /// SmoothTerrace removes jagged extrusions from the main mass of terraces.
-  /// We want to deterministically avoid e.g.
-  ///
-  /// <code>
-  ///     x
-  ///   xxxx
-  /// </code>
-  ///
-  /// terraces; we'll use a neighbor average to smooth out these cells using
-  /// a weighted mode filter.
-  ///
-  /// The filter works by checking each cell and replacing the terrace value
-  /// with the most commonly-occurring terrace value of its neighbors. This
-  /// allows for smoothing out terrace values on the boundary of three or more
-  /// terraces.
-  /// </summary>
-  private void SmoothTerrace(Model.Map m, Config c)
-  {
-    // Because the filter smooths out cells iteratively, we need to run this
-    // operation until the output is stable.
-    bool changed = false;
-    do
-    {
-      changed = false;
-      foreach (Model.TerrainInfo ti in Model.Terrain.ForEach(m.Terrain()))
-      {
-        SortedDictionary<int, int> weights = new();
-        foreach (Model.TerrainInfo n in Model.Terrain.ForEachNeighbor(m.Terrain(), ti.Position))
-        {
-          int d = ti.Position.DistanceSquaredTo(n.Position) == 1 ? 2 : 1;
+	/// <summary>
+	/// SmoothTerrace removes jagged extrusions from the main mass of terraces.
+	/// We want to deterministically avoid e.g.
+	///
+	/// <code>
+	///     x
+	///   xxxx
+	/// </code>
+	///
+	/// terraces; we'll use a neighbor average to smooth out these cells using
+	/// a weighted mode filter.
+	///
+	/// The filter works by checking each cell and replacing the terrace value
+	/// with the most commonly-occurring terrace value of its neighbors. This
+	/// allows for smoothing out terrace values on the boundary of three or more
+	/// terraces.
+	/// </summary>
+	private void SmoothTerrace(Model.Map m, Config c)
+	{
+		// Because the filter smooths out cells iteratively, we need to run this
+		// operation until the output is stable.
+		bool changed = false;
+		do
+		{
+			changed = false;
+			foreach (Model.TerrainInfo ti in Model.Terrain.ForEach(m.Terrain()))
+			{
+				SortedDictionary<int, int> weights = new();
+				foreach (Model.TerrainInfo n in Model.Terrain.ForEachNeighbor(m.Terrain(), ti.Position))
+				{
+					int d = ti.Position.DistanceSquaredTo(n.Position) == 1 ? 2 : 1;
 
-          if (!weights.ContainsKey(n.Terrace!.Value))
-          {
-            weights[n.Terrace.Value] = 0;
-          }
-          weights[n.Terrace.Value] += d;
-        }
+					if (!weights.ContainsKey(n.Terrace!.Value))
+					{
+						weights[n.Terrace.Value] = 0;
+					}
+					weights[n.Terrace.Value] += d;
+				}
 
-        KeyValuePair<int, int> max = weights.MaxBy(k => k.Value);
-        if (!weights.ContainsKey(ti.Terrace!.Value) || weights[ti.Terrace!.Value] < max.Value)
-        {
-          // Modify neighbors in-place; modifying in batches can cause
-          // oscillatory behavior.
-          m.Terrain().Set(ti.Position, max.Key, ti.CliffDistance, ti.Offset);
-          changed = true;
-        }
-      }
-    } while (changed);
-  }
+				KeyValuePair<int, int> max = weights.MaxBy(k => k.Value);
+				if (!weights.ContainsKey(ti.Terrace!.Value) || weights[ti.Terrace!.Value] < max.Value)
+				{
+					// Modify neighbors in-place; modifying in batches can cause
+					// oscillatory behavior.
+					m.Terrain().Set(ti.Position, max.Key, ti.CliffDistance, ti.Offset);
+					changed = true;
+				}
+			}
+		} while (changed);
+	}
 
-  /// <summary>
-  /// SetTerrace will set the map terrace levals. All cells after calling this
-  /// function will have a non-null terrace value.
-  /// </summary>
-  private void SetTerrace(Model.Map m, Config c)
-  {
-    foreach (Model.TerrainInfo ti in Model.Terrain.ForEach(m.Terrain()))
-    {
-      float elevation_bias = Godot.Mathf.Lerp(-1, 1, c.TerrainElevationBias);
-      float tn = this.terrace_noise.GetNoise2D(ti.Position.X, ti.Position.Y);
-      float normalized_tn = Godot.Mathf.InverseLerp(-1, 1, tn);
-      float p = Godot.Mathf.Pow(
-        Generator.Terrain.k_elevation_bias_weight,
-        Math.Abs(elevation_bias));
+	/// <summary>
+	/// SetTerrace will set the map terrace levals. All cells after calling this
+	/// function will have a non-null terrace value.
+	/// </summary>
+	private void SetTerrace(Model.Map m, Config c)
+	{
+		foreach (Model.TerrainInfo ti in Model.Terrain.ForEach(m.Terrain()))
+		{
+			float elevation_bias = Godot.Mathf.Lerp(-1, 1, c.TerrainElevationBias);
+			float tn = this.terrace_noise.GetNoise2D(ti.Position.X, ti.Position.Y);
+			float normalized_tn = Godot.Mathf.InverseLerp(-1, 1, tn);
+			float p = Godot.Mathf.Pow(
+				Generator.Terrain.k_elevation_bias_weight,
+				Math.Abs(elevation_bias));
 
-      if (elevation_bias > 0)
-      {
-        normalized_tn = 1 - Godot.Mathf.Pow(1 - normalized_tn, p);
-      }
-      else if (elevation_bias < 0)
-      {
-        normalized_tn = Godot.Mathf.Pow(normalized_tn, p);
-      }
-      m.Terrain().Set(
-        ti.Position,
-        (int)Godot.Mathf.Clamp(
-          Math.Floor(
-            normalized_tn * c.TerrainNTerraces),
-          0, c.TerrainNTerraces - 1),
-        ti.CliffDistance,
-        ti.Offset);
-    }
-    if (c.Features.HasFlag(Features.FEATURE_TERRACE_OCEAN))
-    {
-      this.GenerateOcean(m, c);
-    }
+			if (elevation_bias > 0)
+			{
+				normalized_tn = 1 - Godot.Mathf.Pow(1 - normalized_tn, p);
+			}
+			else if (elevation_bias < 0)
+			{
+				normalized_tn = Godot.Mathf.Pow(normalized_tn, p);
+			}
+			m.Terrain().Set(
+				ti.Position,
+				(int)Godot.Mathf.Clamp(
+					Math.Floor(
+						normalized_tn * c.TerrainNTerraces),
+					0, c.TerrainNTerraces - 1),
+				ti.CliffDistance,
+				ti.Offset);
+		}
+		if (c.Features.HasFlag(Features.FEATURE_TERRACE_OCEAN))
+		{
+			this.GenerateOcean(m, c);
+		}
 
-    if (c.Features.HasFlag(Features.FEATURE_TERRACE_SMOOTHING))
-    {
-      this.SmoothTerrace(m, c);
-    }
-  }
+		if (c.Features.HasFlag(Features.FEATURE_TERRACE_SMOOTHING))
+		{
+			this.SmoothTerrace(m, c);
+		}
+	}
 
-  private void GenerateOcean(Model.Map m, Config c)
-  {
-    foreach (Model.TerrainInfo ti in Model.Terrain.ForEach(m.Terrain()))
-    {
-      float ocean_bias = Godot.Mathf.Lerp(-1, 1, (1 - c.TerrainOceanBias));
-      float on = this.ocean_noise.GetNoise2D(ti.Position.X, ti.Position.Y);
-      float normalized_on = Godot.Mathf.InverseLerp(-1, 1, on);
-      float p = Godot.Mathf.Pow(
-        Generator.Terrain.k_ocean_bias_weight,
-        Math.Abs(ocean_bias));
+	private void GenerateOcean(Model.Map m, Config c)
+	{
+		foreach (Model.TerrainInfo ti in Model.Terrain.ForEach(m.Terrain()))
+		{
+			float ocean_bias = Godot.Mathf.Lerp(-1, 1, (1 - c.TerrainOceanBias));
+			float on = this.ocean_noise.GetNoise2D(ti.Position.X, ti.Position.Y);
+			float normalized_on = Godot.Mathf.InverseLerp(-1, 1, on);
+			float p = Godot.Mathf.Pow(
+				Generator.Terrain.k_ocean_bias_weight,
+				Math.Abs(ocean_bias));
 
-      if (ocean_bias > 0)
-      {
-        normalized_on = 1 - Godot.Mathf.Pow(1 - normalized_on, p);
-      }
-      else if (ocean_bias < 0)
-      {
-        normalized_on = Godot.Mathf.Pow(normalized_on, p);
-      }
+			if (ocean_bias > 0)
+			{
+				normalized_on = 1 - Godot.Mathf.Pow(1 - normalized_on, p);
+			}
+			else if (ocean_bias < 0)
+			{
+				normalized_on = Godot.Mathf.Pow(normalized_on, p);
+			}
 
-      int terrace = (int)Godot.Mathf.Clamp(
-        Math.Floor(
-          normalized_on * 2),
-        0, 1);
+			int terrace = (int)Godot.Mathf.Clamp(
+				Math.Floor(
+					normalized_on * 2),
+				0, 1);
 
-      // Emulate "flooding" the lowest tier with water. This means that there
-      // may be mult-terrace jumps in the elevation between t = 0 and t = 2.
-      if (terrace == 0 && ti.Terrace == 1)
-      {
-        m.Terrain().Set(ti.Position, terrace, ti.CliffDistance, ti.Offset);
-      }
-    }
-  }
+			// Emulate "flooding" the lowest tier with water. This means that there
+			// may be mult-terrace jumps in the elevation between t = 0 and t = 2.
+			if (terrace == 0 && ti.Terrace == 1)
+			{
+				m.Terrain().Set(ti.Position, terrace, ti.CliffDistance, ti.Offset);
+			}
+		}
+	}
 
-  /// <summary>
-  /// SetOffset will set the map height levels relative to their underlying
-  /// terrace.
-  /// 
-  /// Currently, there may be cells whose offsets remain null after calling
-  /// this function.
-  /// 
-  /// TODO(minkezhang): Implement height blending in this function to ensure
-  /// all cells have a non-null offset value.
-  /// </summary>
-  /// <param name="m"></param>
-  private void SetOffset(Model.Map m, Config c)
-  {
-    // Set initial height levels based if the cells are not too close to cliff
-    // edge.
-    foreach (Model.TerrainInfo ti in Model.Terrain.ForEach(m.Terrain()))
-    {
-      float hn = this.offset_noise.GetNoise2D(ti.Position.X, ti.Position.Y);
-      int offset = (int)Godot.Mathf.Clamp(
-        Math.Floor(
-          // Allow for more local elevation fluctuations at the extreme ends
-          // of the allowed ranges.
-          Godot.Mathf.InverseLerp(
-            -0.5,
-            0.5,
-            hn) * (2 * c.TerrainMaxTerraceVariation + 1)),
-        0,
-        2 * c.TerrainMaxTerraceVariation
-      ) - c.TerrainMaxTerraceVariation;
+	/// <summary>
+	/// SetOffset will set the map height levels relative to their underlying
+	/// terrace.
+	/// 
+	/// Currently, there may be cells whose offsets remain null after calling
+	/// this function.
+	/// 
+	/// TODO(minkezhang): Implement height blending in this function to ensure
+	/// all cells have a non-null offset value.
+	/// </summary>
+	/// <param name="m"></param>
+	private void SetOffset(Model.Map m, Config c)
+	{
+		// Set initial height levels based if the cells are not too close to cliff
+		// edge.
+		foreach (Model.TerrainInfo ti in Model.Terrain.ForEach(m.Terrain()))
+		{
+			float hn = this.offset_noise.GetNoise2D(ti.Position.X, ti.Position.Y);
+			int offset = (int)Godot.Mathf.Clamp(
+				Math.Floor(
+					// Allow for more local elevation fluctuations at the extreme ends
+					// of the allowed ranges.
+					Godot.Mathf.InverseLerp(
+						-0.5,
+						0.5,
+						hn) * (2 * c.TerrainMaxTerraceVariation + 1)),
+				0,
+				2 * c.TerrainMaxTerraceVariation
+			) - c.TerrainMaxTerraceVariation;
 
-      int? h = null;
+			int? h = null;
 
-      // Only directly set the elevation if the variance is able to be blended
-      // back into the cliff edge.
-      // 
-      // If there is a map with a single terrace, there are no cliffs, and all
-      // CliffDistance values will remain nil. We want to handle this corner
-      // case explicitly.
-      if (ti.CliffDistance == null || ti.CliffDistance.Value > Math.Abs(offset))
-      {
-        h = offset;
-      }
+			// Only directly set the elevation if the variance is able to be blended
+			// back into the cliff edge.
+			// 
+			// If there is a map with a single terrace, there are no cliffs, and all
+			// CliffDistance values will remain nil. We want to handle this corner
+			// case explicitly.
+			if (ti.CliffDistance == null || ti.CliffDistance.Value > Math.Abs(offset))
+			{
+				h = offset;
+			}
 
-      m.Terrain().Set(ti.Position, ti.Terrace, ti.CliffDistance, h);
-    }
-  }
+			m.Terrain().Set(ti.Position, ti.Terrace, ti.CliffDistance, h);
+		}
+	}
 
-  /// <summary>
-  /// SetCliffDistance will set a cell's distance to the nearest cliff of the
-  /// same terrace level. All cells after calling this function will have a
-  /// non-null terrace value.
-  /// </summary>
-  private void SetCliffDistance(Model.Map m, Config c)
-  {
-    Queue<Godot.Vector2I> open = new();
+	/// <summary>
+	/// SetCliffDistance will set a cell's distance to the nearest cliff of the
+	/// same terrace level. All cells after calling this function will have a
+	/// non-null terrace value.
+	/// </summary>
+	private void SetCliffDistance(Model.Map m, Config c)
+	{
+		Queue<Godot.Vector2I> open = new();
 
-    // Populate the initial cliff edges. We consider a cell to be a terrace
-    // cliff if the cell has at least one orthogonal cell which is on a
-    // different terrace level.
-    //
-    // For the most part, this eliminates the "corner" cliff pattern, e.g.
-    //
-    //   x x x
-    //       x
-    //
-    // which should lead to more natural-looking terrain during the healing
-    // and cliff generation phases. These corners will still show up on the
-    // boundary of three terraces (e.g. ground, sea, and plateau).
-    foreach (Model.TerrainInfo ti in Model.Terrain.ForEach(m.Terrain()))
-    {
-      bool is_cliff = false;
-      foreach (Model.TerrainInfo n in Model.Terrain.ForEachNeighbor(
-        m.Terrain(),
-        ti.Position,
-        Model.Terrain.ForEachNeighborFeatures.FEATURE_ORTHOGONAL))
-      {
-        is_cliff |= ti.Terrace != n.Terrace;
-      }
+		// Populate the initial cliff edges. We consider a cell to be a terrace
+		// cliff if the cell has at least one orthogonal cell which is on a
+		// different terrace level.
+		//
+		// For the most part, this eliminates the "corner" cliff pattern, e.g.
+		//
+		//   x x x
+		//       x
+		//
+		// which should lead to more natural-looking terrain during the healing
+		// and cliff generation phases. These corners will still show up on the
+		// boundary of three terraces (e.g. ground, sea, and plateau).
+		foreach (Model.TerrainInfo ti in Model.Terrain.ForEach(m.Terrain()))
+		{
+			bool is_cliff = false;
+			foreach (Model.TerrainInfo n in Model.Terrain.ForEachNeighbor(
+				m.Terrain(),
+				ti.Position,
+				Model.Terrain.ForEachNeighborFeatures.FEATURE_ORTHOGONAL))
+			{
+				is_cliff |= ti.Terrace != n.Terrace;
+			}
 
-      if (is_cliff)
-      {
-        open.Enqueue(ti.Position);
-        m.Terrain().Set(ti.Position, ti.Terrace, 0, ti.Offset);
-      }
-      else
-      {
-        m.Terrain().Set(ti.Position, ti.Terrace, null, ti.Offset);
-      }
-    }
+			if (is_cliff)
+			{
+				open.Enqueue(ti.Position);
+				m.Terrain().Set(ti.Position, ti.Terrace, 0, ti.Offset);
+			}
+			else
+			{
+				m.Terrain().Set(ti.Position, ti.Terrace, null, ti.Offset);
+			}
+		}
 
-    // Run BFS over the map, flood-filling the rest of the cliff distances based
-    // on Chebychev distance from the nearest cliff face.
-    Godot.Vector2I p;
-    while (open.TryDequeue(out p))
-    {
-      Model.TerrainInfo ti = m.Terrain().Get(p);
+		// Run BFS over the map, flood-filling the rest of the cliff distances based
+		// on Chebychev distance from the nearest cliff face.
+		Godot.Vector2I p;
+		while (open.TryDequeue(out p))
+		{
+			Model.TerrainInfo ti = m.Terrain().Get(p);
 
-      // Because we are calculating Chebychev distance and we are using BFS, all
-      // cells closer than the current cell are guaranteed to be closer to the
-      // cliff, and there is no need to update the cell in later passes. 
-      foreach (Model.TerrainInfo n in Model.Terrain.ForEachNeighbor(m.Terrain(), p))
-      {
-        if (ti.Terrace == n.Terrace && n.CliffDistance == null)
-        {
-          open.Enqueue(n.Position);
-          m.Terrain().Set(n.Position, n.Terrace, ti.CliffDistance!.Value + 1, n.Offset);
-        }
-      }
-    }
-  }
+			// Because we are calculating Chebychev distance and we are using BFS, all
+			// cells closer than the current cell are guaranteed to be closer to the
+			// cliff, and there is no need to update the cell in later passes. 
+			foreach (Model.TerrainInfo n in Model.Terrain.ForEachNeighbor(m.Terrain(), p))
+			{
+				if (ti.Terrace == n.Terrace && n.CliffDistance == null)
+				{
+					open.Enqueue(n.Position);
+					m.Terrain().Set(n.Position, n.Terrace, ti.CliffDistance!.Value + 1, n.Offset);
+				}
+			}
+		}
+	}
 }

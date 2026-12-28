@@ -17,7 +17,6 @@ public partial class Debug : Node2D
 		this.GetNode<View.DebugMap.UI>("UI").Config = c;
 		this.Refresh(c);
 		this.GetNode<View.DebugMap.UI>("UI").IsChangedEventHandler += (sender, c) => Refresh(c);
-
 	}
 
 	public void Refresh(Config c)
