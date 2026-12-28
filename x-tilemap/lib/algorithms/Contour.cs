@@ -16,8 +16,8 @@ public static class Contour
 {
 	private enum Direction
 	{ N, NE, E, SE, S, SW, W, NW }
-	private static List<Direction> clockwise_order = [Direction.N, Direction.NE, Direction.E, Direction.SE, Direction.S, Direction.SW, Direction.W, Direction.NW];
-	private static List<Direction> counterclockwise_order = Contour.clockwise_order.AsEnumerable().Reverse().ToList();
+	private static readonly List<Direction> clockwise_order = [Direction.NE, Direction.E, Direction.SE, Direction.S, Direction.SW, Direction.W, Direction.NW, Direction.N];
+	private static readonly List<Direction> counterclockwise_order = [Direction.NW, Direction.W, Direction.SW, Direction.S, Direction.SE, Direction.E, Direction.NE, Direction.N];
 	private static Dictionary<Direction, Vector2I> offset = new Dictionary<Direction, Vector2I>
 	{
 		{ Direction.N,  new Vector2I( 0,  1) },
@@ -75,17 +75,29 @@ public static class Contour
 	/// Here, the inner set of tiles will never be explored in either direction.
 	/// </summary>
 	/// <returns></returns>
-	public static List<Vector2I> RadialSweep(bool[,] data, Vector2I s, bool is_forward = true, HashSet<Vector2I>? closed = null)
+	public static List<Vector2I> RadialSweep(bool[,] data, Vector2I s)
 	{
-		List<Vector2I> segment = [];
-
-		closed ??= new();
-
 		// Incoming phantom node assumes "normal" travel is a doubly-nested loop
 		// of the form { x++ { y++ } }, which is to say we will always approach from
 		// the bottom. We assume the forward case will also be clockwise.
-		Vector2I prev = s + Contour.offset[is_forward ? Direction.S : Direction.N];
-		Vector2I curr = s;
+		return Contour.sweep(
+			data,
+			s + Contour.offset[Direction.S],
+			s,
+			true,
+			new HashSet<Vector2I>());
+	}
+
+	public static List<Vector2I> sweep(
+		bool[,] data,
+		Vector2I prev,
+		Vector2I curr,
+		bool is_forward,
+		HashSet<Vector2I> closed)
+	{
+		List<Vector2I> segment = [];
+
+		Vector2I s = curr;
 
 		while (true)
 		{
@@ -102,11 +114,10 @@ public static class Contour
 
 			bool is_island = true;
 
-			// We do not need to check offset of 0, since this is our original direction.
-			List<Contour.Direction> order = (is_forward ? Contour.clockwise_order : Contour.counterclockwise_order).Slice(is_forward ? 1 : 0, Contour.clockwise_order.Count - 1);
+			List<Contour.Direction> order = is_forward ? Contour.clockwise_order : Contour.counterclockwise_order;
 			foreach (Contour.Direction dd in order)
 			{
-				Vector2I next = curr + Contour.offset[(Contour.Direction)((int)(d + (int)dd) % Contour.clockwise_order.Count)];
+				Vector2I next = curr + Contour.offset[(Contour.Direction)(((int)d + (int)dd) % Contour.clockwise_order.Count)];
 				bool is_oob = next.X < 0 || next.Y < 0 || next.X >= data.GetLength(0) || next.Y >= data.GetLength(1);
 				bool is_hit = !is_oob && data[next.X, next.Y];
 
@@ -127,7 +138,13 @@ public static class Contour
 
 						// Skip the first element of the forward-looking list, as we are
 						// returning the same element in reverse.
-						return Contour.RadialSweep(data, s, false, closed).Concat(segment.Skip(1)).ToList();
+						return Contour.sweep(
+							data,
+							// This is the "previous" segment in the direction of travel.
+							segment[1],
+							s,
+							false,
+							closed).Concat(segment.Skip(1)).ToList();
 					}
 					else
 					{
@@ -160,7 +177,10 @@ public static class Contour
 				if (mutable[i, j])
 				{
 					List<Vector2I> s = Contour.RadialSweep(mutable, new Vector2I(i, j));
-					segments.Add(s);
+					if (s.Count > 0)
+					{
+						segments.Add(s);
+					}
 
 					foreach (Vector2I p in s)
 					{

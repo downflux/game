@@ -159,13 +159,15 @@ public class ContourTest
           new (3, 2), new (4, 2), new (4, 1), new (3, 1)]]
       ),
       (
+        // Check that if we make contact with a line segment from the middle,
+        // both sides of the line segment are merged in the returned contour.
         // 0 0 0 0 0 0 0
         // 1 0 0 0 0 0 0
-        // 1 0 0 0 0 0 0
+        // s 0 0 0 0 0 0
         // 0 1 0 0 1 1 0
         // 0 0 1 1 0 0 0
         // 0 0 0 0 0 0 0
-        "Border",
+        "MergeDirections",
         new int[7, 6],
         new List<Vector2I>
         {
@@ -177,8 +179,7 @@ public class ContourTest
           new (4, 2),
           new (5, 2),
         },
-        // TODO(minkezhang): Fix, this should be a single segment.
-        [[new (0, 4), new (0, 3), new (1, 2), new (2, 1), new (3, 1), new (4, 2), new (5, 2)]]
+        [[new (5, 2), new (4, 2), new (3, 1), new (2, 1), new (1, 2), new (0, 3), new (0, 4)]]
       ),
       (
         // 0 0 0 0 0 0 0
@@ -209,6 +210,92 @@ public class ContourTest
           new (4, 3),
           new (4, 2),
           new (3, 1),
+        ]]
+      ),
+      (
+        // 0 0 0 0 0 0 0 0 0
+        // 0 1 1 1 1 1 1 1 0
+        // 0 1 0 0 0 0 0 1 0
+        // 0 1 0 1 1 1 0 1 0
+        // 0 1 0 1 0 1 0 1 0
+        // 0 1 0 1 1 1 0 1 0
+        // 0 1 0 0 0 0 0 1 0
+        // 0 1 1 1 1 1 1 1 0
+        // 0 0 0 0 0 0 0 0 0
+        "Donut",
+        new int[9, 9],
+        new List<Vector2I>
+        {
+          // Outer loop.
+          new (1, 1), new (1, 2), new (1, 3), new (1, 4), new (1, 5), new (1, 6), new (1, 7),
+          new (2, 7), new (3, 7), new (4, 7), new (5, 7), new (6, 7), new (7, 7),
+          new (7, 6), new (7, 5), new (7, 4), new (7, 3), new (7, 2), new (7, 1),
+          new (6, 1), new (5, 1), new (4, 1), new (3, 1), new (2, 1),
+
+          // Inner loop.
+          new (3, 3), new (3, 4), new (3, 5),
+          new (4, 5), new (5, 5),
+          new (5, 4), new (5, 3),
+          new (4, 3),
+        },
+        [[
+          new (1, 1), new (1, 2), new (1, 3), new (1, 4), new (1, 5), new (1, 6), new (1, 7),
+          new (2, 7), new (3, 7), new (4, 7), new (5, 7), new (6, 7), new (7, 7),
+          new (7, 6), new (7, 5), new (7, 4), new (7, 3), new (7, 2), new (7, 1),
+          new (6, 1), new (5, 1), new (4, 1), new (3, 1), new (2, 1),
+        ],
+        [
+          new (3, 3), new (3, 4), new (3, 5),
+          new (4, 5), new (5, 5),
+          new (5, 4), new (5, 3),
+          new (4, 3),
+        ]]
+      ),
+      (
+        // 0 0 0 0 0
+        // 0 1 1 1 0
+        // 0 1 1 1 0
+        // 0 1 1 1 0
+        // 0 0 0 0 0
+        "NoFill",
+        new int[5, 5],
+        new List<Vector2I>
+        {
+          new (1, 1), new (1, 2), new (1, 3),
+          new (2, 3), new (3, 3),
+          new (3, 2), new (3, 1),
+          new (2, 1),
+
+          new (2, 2),
+        },
+        [[
+          new (1, 1), new (1, 2), new (1, 3),
+          new (2, 3), new (3, 3),
+          new (3, 2), new (3, 1),
+          new (2, 1),
+        ],
+        [
+          new (2, 2),
+        ]]
+      ),
+      (
+        // 1 1 1
+        // 1 0 1
+        // 1 1 1
+        "OOB",
+        new int[3, 3],
+        new List<Vector2I>
+        {
+          new (0, 0), new (0, 1), new (0, 2),
+          new (1, 2), new (2, 2),
+          new (2, 1), new (2, 0),
+          new (1, 0),
+        },
+        [[
+          new (0, 0), new (0, 1), new (0, 2),
+          new (1, 2), new (2, 2),
+          new (2, 1), new (2, 0),
+          new (1, 0),
         ]]
       ),
     };

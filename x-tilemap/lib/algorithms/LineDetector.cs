@@ -50,7 +50,7 @@ public static class LineDetector
     // TODO(minkezhang): Greatly expand tolerance for concave diagonals. The
     // generator should only give us contours with enough clearance to generate
     // the ramps.
-    float tolerance = (float)(debug ? (10 * Math.Pow(segment.Count, -0.25)) : 1.5f);
+    float tolerance = (float)(debug ? (10 * Math.Pow(segment[0].DistanceSquaredTo(segment[^1]), -0.25)) : 1.5f);
     if (d >= tolerance)
     {
       return LineDetector.get(
