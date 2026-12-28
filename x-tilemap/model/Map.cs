@@ -1,8 +1,25 @@
 using System;
 using System.Collections.Generic;
+using System.ComponentModel.DataAnnotations;
 using System.Linq;
 
 namespace DF.X.TileMap.Model;
+
+public static class TerraceLevelExtension
+{
+	extension(TerrainInfo.TerraceLevel level)
+	{
+		public static int N()
+		{
+			return (int)Max() + 1;
+		}
+
+		public static TerrainInfo.TerraceLevel Max()
+		{
+			return Enum.GetValues<TerrainInfo.TerraceLevel>().Max();
+		}
+	}
+}
 
 /// <summary>
 /// TerrainInfo represents the terrain data at each cell of a game map. DownFlux
@@ -10,12 +27,20 @@ namespace DF.X.TileMap.Model;
 /// </summary>
 public struct TerrainInfo
 {
+	public enum TerraceLevel
+	{
+		TERRACE_LEVEL_SEA,
+		TERRACE_LEVEL_GROUND,
+		TERRACE_LEVEL_PLATEAU,
+		TERRACE_LEVEL_MOUNTAIN,
+	}
+
 	/// <summary>
 	/// Terrace is the coarse-grain elevation level of a cell. Generally, this is
 	/// used to distinguish between "cliff" faces. A value of 0 represents a
 	/// body of water. Valid values are within the interval [0, inf).
 	/// </summary>
-	public int? Terrace { get; internal set; }
+	public TerraceLevel? Terrace { get; internal set; }
 	/// <summary>
 	/// CliffDistance is the Chebyshev distance to the nearest cliff of the same
 	/// terrace level.
@@ -71,8 +96,8 @@ public struct ContourInfo
 		FACE_NORTHWEST,
 	}
 
-	public int Source { get; internal set; }
-	public int Target { get; internal set; }
+	public Model.TerrainInfo.TerraceLevel Source { get; internal set; }
+	public Model.TerrainInfo.TerraceLevel Target { get; internal set; }
 	public Face Open { get; internal set; }
 	public List<Godot.Vector2I> Segment { get; internal set; } = new();
 
@@ -130,7 +155,7 @@ public class Terrain
 	/// </summary>
 	public void Set(
 		Godot.Vector2I p,
-		int? terrace,
+		TerrainInfo.TerraceLevel? terrace,
 		int? cliff_distance,
 		int? offset)
 	{

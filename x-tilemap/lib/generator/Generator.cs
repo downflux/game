@@ -26,11 +26,6 @@ public enum Features
 public struct Config
 {
 	/// <summary>
-	/// TODO(minkezhang): Add Terrace enum and use that for terrace grid.
-	/// </summary>
-	public readonly int TerrainNTerraces = 4;
-
-	/// <summary>
 	/// TerrainMaxTerraceVariation represents the maximum relative elevation
 	/// change with respect to a terrace. Setting to <c>2</c> means the height
 	/// delta is in the closed interval <c>[-2, 2]</c>.
@@ -142,9 +137,9 @@ public class Terrain
 		List<Model.ContourInfo> cs = [];
 
 		// TODO(minkezhang): Filter by orientation as well.
-		for (int target = 0; target < c.TerrainNTerraces; target++)
+		for (var target = Model.TerrainInfo.TerraceLevel.TERRACE_LEVEL_GROUND; target < Model.TerrainInfo.TerraceLevel.Max(); target++)
 		{
-			for (int source = target + 1; source < c.TerrainNTerraces; source++)
+			for (var source = target + 1; source <= Model.TerrainInfo.TerraceLevel.Max(); source++)
 			{
 				bool[,] mask = new bool[m.Terrain().D.X, m.Terrain().D.Y];
 
@@ -217,7 +212,7 @@ public class Terrain
 			changed = false;
 			foreach (Model.TerrainInfo ti in Model.Terrain.ForEach(m.Terrain()))
 			{
-				SortedDictionary<int, int> weights = new();
+				SortedDictionary<Model.TerrainInfo.TerraceLevel, int> weights = new();
 				foreach (Model.TerrainInfo n in Model.Terrain.ForEachNeighbor(m.Terrain(), ti.Position))
 				{
 					int d = ti.Position.DistanceSquaredTo(n.Position) == 1 ? 2 : 1;
@@ -229,7 +224,7 @@ public class Terrain
 					weights[n.Terrace.Value] += d;
 				}
 
-				KeyValuePair<int, int> max = weights.MaxBy(k => k.Value);
+				KeyValuePair<Model.TerrainInfo.TerraceLevel, int> max = weights.MaxBy(k => k.Value);
 				if (!weights.ContainsKey(ti.Terrace!.Value) || weights[ti.Terrace!.Value] < max.Value)
 				{
 					// Modify neighbors in-place; modifying in batches can cause
@@ -266,10 +261,10 @@ public class Terrain
 			}
 			m.Terrain().Set(
 				ti.Position,
-				(int)Godot.Mathf.Clamp(
+				(Model.TerrainInfo.TerraceLevel)Godot.Mathf.Clamp(
 					Math.Floor(
-						normalized_tn * c.TerrainNTerraces),
-					0, c.TerrainNTerraces - 1),
+						normalized_tn * Model.TerrainInfo.TerraceLevel.N()),
+					0, Model.TerrainInfo.TerraceLevel.N()),
 				ti.CliffDistance,
 				ti.Offset);
 		}
@@ -304,14 +299,14 @@ public class Terrain
 				normalized_on = Godot.Mathf.Pow(normalized_on, p);
 			}
 
-			int terrace = (int)Godot.Mathf.Clamp(
+			TerrainInfo.TerraceLevel terrace = (TerrainInfo.TerraceLevel)(int)Godot.Mathf.Clamp(
 				Math.Floor(
 					normalized_on * 2),
 				0, 1);
 
 			// Emulate "flooding" the lowest tier with water. This means that there
 			// may be mult-terrace jumps in the elevation between t = 0 and t = 2.
-			if (terrace == 0 && ti.Terrace == 1)
+			if (terrace == TerrainInfo.TerraceLevel.TERRACE_LEVEL_SEA && ti.Terrace == TerrainInfo.TerraceLevel.TERRACE_LEVEL_GROUND)
 			{
 				m.Terrain().Set(ti.Position, terrace, ti.CliffDistance, ti.Offset);
 			}
