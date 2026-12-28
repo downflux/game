@@ -27,6 +27,12 @@ public static class TerraceLevelExtension
 /// </summary>
 public struct TerrainInfo
 {
+	/// <summary>
+	/// TerraceLevel is a course-grain elevation marker for the map. The name
+	/// is suggestive of the method by which it is created (i.e. terracing
+	/// Perlin noise). We are hard-coding the terrace levels to four levels, but
+	/// this may be changed in the future.
+	/// </summary>
 	public enum TerraceLevel
 	{
 		TERRACE_LEVEL_SEA,
