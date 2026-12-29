@@ -42,7 +42,7 @@ public struct TerrainInfo
 		TERRACE_LEVEL_MOUNTAIN,
 	}
 
-	public Model.Ramp.Direction ValidRampFaces { get; internal set; }
+	public Lib.Ramp.Direction ValidRampFaces { get; internal set; }
 
 	public bool IsCliffEdge { get; internal set; }
 
@@ -94,22 +94,9 @@ public struct TerrainInfo
 /// </summary>
 public struct ContourInfo
 {
-	public enum Face
-	{
-		FACE_NONE,
-		FACE_NORTH,
-		FACE_NORTHEAST,
-		FACE_EAST,
-		FACE_SOUTHEAST,
-		FACE_SOUTH,
-		FACE_SOUTHWEST,
-		FACE_WEST,
-		FACE_NORTHWEST,
-	}
-
 	public Model.TerrainInfo.TerraceLevel Source { get; internal set; }
 	public Model.TerrainInfo.TerraceLevel Target { get; internal set; }
-	public Face Open { get; internal set; }
+	public Lib.Ramp.Direction Open { get; internal set; }
 	public List<Godot.Vector2I> Segment { get; internal set; } = new();
 
 	public ContourInfo() { }

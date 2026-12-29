@@ -1,11 +1,9 @@
-
 using System;
-using DF.X.TileMap.Model.Ramp;
 using GdUnit4;
 using Godot;
 using static GdUnit4.Assertions;
 
-namespace DF.X.TileMap.Tests.Model.Ramp;
+namespace DF.X.TileMap.Tests.Lib.Ramp;
 
 [TestSuite]
 public class RampTest
@@ -29,7 +27,11 @@ public class RampTest
   [RequireGodotRuntime]
   public void TestMatch()
   {
-    var configs = new (string name, DF.X.TileMap.Model.Terrain terrain, Vector2I s, Direction want)[]
+    var configs = new (
+      string name,
+      DF.X.TileMap.Model.Terrain terrain,
+      Vector2I s,
+      DF.X.TileMap.Lib.Ramp.Direction want)[]
     {
       (
         "Simple/NoMatch",
@@ -42,7 +44,7 @@ public class RampTest
           { 0, 0, 0, -1, -1, -1 },
         }),
         new (0, 0),
-        Direction.RAMP_CANDIDATE_NONE
+        DF.X.TileMap.Lib.Ramp.Direction.RAMP_CANDIDATE_NONE
       ),
       (
         "Simple/Exact",
@@ -59,7 +61,7 @@ public class RampTest
           { 0, -1, -1, -1, -1, -1 },
         }),
         new (4, 0),
-        Direction.RAMP_CANDIDATE_NORTH_NE | Direction.RAMP_CANDIDATE_NORTH_NW
+        DF.X.TileMap.Lib.Ramp.Direction.RAMP_CANDIDATE_NORTH_NE | DF.X.TileMap.Lib.Ramp.Direction.RAMP_CANDIDATE_NORTH_NW
       ),
       (
         "Simple/HalfMatch",
@@ -72,13 +74,13 @@ public class RampTest
           { 0, 0, 0, -1, -1, -1 },
         }),
         new (0, 0),
-        Direction.RAMP_CANDIDATE_NORTH_NW
+        DF.X.TileMap.Lib.Ramp.Direction.RAMP_CANDIDATE_NORTH_NW
       ),
     };
 
     foreach (var tc in configs)
     {
-      var got = DF.X.TileMap.Model.Ramp.Lookup.Check(tc.terrain, tc.terrain.Get(tc.s));
+      var got = DF.X.TileMap.Lib.Ramp.Lookup.Check(tc.terrain, tc.terrain.Get(tc.s));
 
       AssertThat(got).OverrideFailureMessage(
         String.Format("{0}: Check() = {1}, want = {2}", tc.name, got, tc.want)).IsEqual(tc.want);
