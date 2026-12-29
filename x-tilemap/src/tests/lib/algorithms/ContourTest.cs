@@ -33,6 +33,108 @@ public class ContourTest
 
 	[TestCase]
 	[RequireGodotRuntime]
+	public void TestForceHelicity()
+	{
+		var configs = new (string name, int[,] data, List<Vector2I> c, List<Vector2I> want)[]
+		{
+			(
+				"Simple/NoOp",
+				new int[3, 3]
+				{
+					/*       y =  0  1  2 */
+					/* x = 0 */ { 0, 0, 0 },
+					/*     1 */ { 1, 1, 1 },
+					/*     2 */ { 1, 1, 1 },
+				},
+				[new (1, 0)],
+				[new (1, 0)]
+			),
+			(
+				"Simple/Clockwise",
+				new int[3, 3]
+				{
+					/*       y =  0  1  2 */
+					/* x = 0 */ { 0, 0, 0 },
+					/*     1 */ { 1, 1, 1 },
+					/*     2 */ { 1, 1, 1 },
+				},
+				[new (1, 0), new (1, 1), new (1, 2)],
+				[new (1, 0), new (1, 1), new (1, 2)]
+			),
+			(
+				"Simple/Counterclockwise",
+				new int[3, 3]
+				{
+					{ 0, 0, 0 },
+					{ 1, 1, 1 },
+					{ 1, 1, 1 },
+				},
+				[new (1, 2), new (1, 1), new (1, 0)],
+				[new (1, 0), new (1, 1), new (1, 2)]
+			),
+			(
+				"OOB/Clockwise",
+				new int[3, 3]
+				{
+					{ 1, 0, 0 },
+					{ 1, 1, 0 },
+					{ 1, 1, 1 },
+				},
+				[new (0, 0), new (1, 1), new (2, 2)],
+				[new (0, 0), new (1, 1), new (2, 2)]
+			),
+			(
+				"OOB/Counterclockwise",
+				new int[3, 3]
+				{
+					{ 1, 0, 0 },
+					{ 1, 1, 0 },
+					{ 1, 1, 1 },
+				},
+				[new (2, 2), new (1, 1), new (0, 0)],
+				[new (0, 0), new (1, 1), new (2, 2)]
+			),
+			(
+				"Checkerboard/Clockwise",
+				new int[3, 3]
+				{
+					{ 1, 0, 1 },
+					{ 1, 1, 1 },
+					{ 1, 1, 1 },
+				},
+				[new (0, 0), new (1, 1), new (0, 2)],
+				[new (0, 0), new (1, 1), new (0, 2)]
+			),
+			(
+				"Checkerboard/Counterclockwise",
+				new int[3, 3]
+				{
+					{ 1, 0, 1 },
+					{ 1, 1, 1 },
+					{ 1, 1, 1 },
+				},
+				[new (0, 2), new (1, 1), new (0, 0)],
+				[new (0, 0), new (1, 1), new (0, 2)]
+			),
+		};
+
+		foreach (var tc in configs)
+		{
+			var got = DF.X.TileMap.Lib.Algorithms.Contour.ForceHelicity(tc.data, tc.c, false);
+
+			bool s = got.SequenceEqual(tc.want);
+
+			string m = String.Format(
+					"{0}: Get() = [{1}], want = [{2}]",
+					tc.name,
+					string.Join(", ", got),
+					string.Join(", ", tc.want));
+			AssertThat(s).OverrideFailureMessage(m).IsTrue();
+		}
+	}
+
+	[TestCase]
+	[RequireGodotRuntime]
 	public void TestGet()
 	{
 		var configs = new (string name, int[,] data, List<Godot.Vector2I>? aux, List<List<Vector2I>> want)[]

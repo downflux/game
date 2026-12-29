@@ -192,4 +192,75 @@ public static class Contour
 
 		return segments;
 	}
+
+	/// <summary>
+	/// Enforce contours run clockwise around the higher terrace. This allows
+	/// for us to consider ramp directions in the "normal" order, i.e. N to NE
+	/// to E etc.
+	/// </summary>
+	/// <param name="inverted_y">
+	/// 	Set to true when used in conjunction with Godot. Inverted Y-coordinates
+	/// 	will reverse the rendered helicity.
+	/// </param>
+	public static List<Vector2I> ForceHelicity(int[,] terraces, List<Vector2I> c, bool inverted_y = false)
+	{
+		c = new List<Vector2I>(c);
+		// Check the left side of the start of the contour. We can check the
+		// concavity of the contour relative to its surroundings by checking
+		// if the test cells are lower than the terrace level of the contour.
+		//
+		//   0 0 0
+		//   c c c
+		//   1 1 1
+		//
+		// This diagram assumes we are on the normal, non-inverted XY plane;
+		// increasing y-values go up.
+		//
+		// Adjacent cells in the contour list are
+		// 
+		//   1. guaranteed to be neighbors in 2D space; and
+		//   2. guaranteed to be a non-looping line segment.
+		//
+		// The contour is always on the higher terrace, and we arbitrarily
+		// enforce that the contour must be clockwise, i.e. the first element
+		// should be on the left side of this example. If this is  not the case,
+		// we reverse the order of the contour. 
+		if (c.Count >= 2)
+		{
+			Vector2I d = c[1] - c[0];
+			Vector2I n = new Vector2I(-Math.Sign(d.Y), Math.Sign(d.X));
+
+			Vector2I target_a = c[0] + n;
+			Vector2I target_b = c[1] + n;
+
+			// It is possible that the test points are out of bounds; in this case
+			// we reverse the normal and invert the check.
+			bool is_oob_a = target_a.X < 0 || target_a.Y < 0 || target_a.X >= terraces.GetLength(0) || target_a.Y >= terraces.GetLength(1);
+			bool is_oob_b = target_b.X < 0 || target_b.Y < 0 || target_b.X >= terraces.GetLength(0) || target_b.Y >= terraces.GetLength(1);
+
+			bool reversed = false;
+			if (is_oob_a && is_oob_b)
+			{
+				reversed = true;
+
+				target_a = c[0] - n;
+				target_b = c[1] - n;
+
+				is_oob_a = target_a.X < 0 || target_a.Y < 0 || target_a.X >= terraces.GetLength(0) || target_a.Y >= terraces.GetLength(1);
+				is_oob_b = target_b.X < 0 || target_b.Y < 0 || target_b.X >= terraces.GetLength(0) || target_b.Y >= terraces.GetLength(1);
+			}
+
+			bool is_clockwise = reversed ^ (
+				(
+					!is_oob_a && terraces[c[0].X, c[0].Y] > terraces[target_a.X, target_a.Y]) || (
+					!is_oob_b && terraces[c[0].X, c[0].Y] > terraces[target_b.X, target_b.Y]));
+
+			if (inverted_y ^ !is_clockwise)
+			{
+				c.Reverse();
+			}
+		}
+
+		return c;
+	}
 }

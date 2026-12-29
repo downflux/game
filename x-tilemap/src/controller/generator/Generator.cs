@@ -196,6 +196,13 @@ public class Terrain
 	{
 		List<Model.ContourInfo> cs = [];
 
+		int[,] terraces = new int[m.Terrain().D.X, m.Terrain().D.Y];
+		foreach (Model.TerrainInfo ti in Model.Terrain.ForEach(
+						m.Terrain()))
+		{
+			terraces[ti.Position.X, ti.Position.Y] = (int)ti.Terrace!.Value;
+		}
+
 		bool[,] closed = new bool[m.Terrain().D.X, m.Terrain().D.Y];
 		bool[,] mask = new bool[m.Terrain().D.X, m.Terrain().D.Y];
 
@@ -239,68 +246,12 @@ public class Terrain
 			// to E etc.
 			foreach (List<Godot.Vector2I> s in Lib.Algorithms.Contour.Get(mask))
 			{
-				// Check the left side of the start of the contour. We can check the
-				// concavity of the contour relative to its surroundings by checking
-				// if the test cells are lower than the terrace level of the contour.
-				//
-				//   0 0 0
-				//   c c c
-				//   1 1 1
-				//
-				// This diagram assumes we are on the normal, non-inverted XY plane;
-				// increasing y-values go up.
-				//
-				// Adjacent cells in the contour list are
-				// 
-				//   1. guaranteed to be neighbors in 2D space; and
-				//   2. guaranteed to be a non-looping line segment.
-				//
-				// The contour is always on the higher terrace, and we arbitrarily
-				// enforce that the contour must be clockwise, i.e. the first element
-				// should be on the left side of this example. If this is  not the case,
-				// we reverse the order of the contour. 
-				if (s.Count >= 2)
-				{
-					Vector2I d = s[1] - s[0];
-					Vector2I n = new Vector2I(-Math.Sign(d.Y), Math.Sign(d.X));
-
-					Vector2I target_a = s[0] + n;
-					Vector2I target_b = s[1] + n;
-
-					// It is possible that the test points are out of bounds; in this case
-					// we reverse the normal and invert the check.
-					bool is_oob_a = target_a.X < 0 || target_a.Y < 0 || target_a.X >= m.Terrain().D.X || target_a.Y >= m.Terrain().D.Y;
-					bool is_oob_b = target_b.X < 0 || target_b.Y < 0 || target_b.X >= m.Terrain().D.X || target_b.Y >= m.Terrain().D.Y;
-
-					bool reversed = false;
-					if (is_oob_a && is_oob_b)
-					{
-						reversed = true;
-
-						target_a = s[0] - n;
-						target_b = s[1] - n;
-
-						is_oob_a = target_a.X < 0 || target_a.Y < 0 || target_a.X >= m.Terrain().D.X || target_a.Y >= m.Terrain().D.Y;
-						is_oob_b = target_b.X < 0 || target_b.Y < 0 || target_b.X >= m.Terrain().D.X || target_b.Y >= m.Terrain().D.Y;
-					}
-
-					bool is_counterclockwise = reversed ^ (
-						(
-							!is_oob_a && m.Terrain().Get(s[0]).Terrace > m.Terrain().Get(target_a).Terrace) || (
-							!is_oob_b && m.Terrain().Get(s[0]).Terrace > m.Terrain().Get(target_b).Terrace));
-
-					if (is_counterclockwise)
-					{
-						s.Reverse();
-					}
-				}
-
 				cs.Add(new Model.ContourInfo
 				{
 					Source = source,
 					Target = target,
 					Open = direction,
-					Segment = s,
+					Segment = Lib.Algorithms.Contour.ForceHelicity(terraces, s, true),
 				});
 			}
 		}
