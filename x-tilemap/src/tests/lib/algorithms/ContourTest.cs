@@ -116,6 +116,46 @@ public class ContourTest
 				[new (0, 2), new (1, 1), new (0, 0)],
 				[new (0, 0), new (1, 1), new (0, 2)]
 			),
+			(
+				"SharpTurn/Clockwise",
+				new int[2, 2]
+				{
+					{ 1, 1 },
+					{ 1, 0 },
+				},
+				[new (0, 0), new (0, 1)],
+				[new (0, 0), new (0, 1)]
+			),
+			(
+				"SharpTurn/Counterclockwise",
+				new int[2, 2]
+				{
+					{ 1, 1 },
+					{ 1, 0 },
+				},
+				[new (0, 1), new (0, 0)],
+				[new (0, 0), new (0, 1)]
+			),
+			(
+				"SharpTurn/Invert/Clockwise",
+				new int[2, 2]
+				{
+					{ 1, 1 },
+					{ 0, 1 },
+				},
+				[new (0, 0), new (0, 1)],
+				[new (0, 0), new (0, 1)]
+			),
+			(
+				"SharpTurn/Invert/Counterclockwise",
+				new int[2, 2]
+				{
+					{ 1, 1 },
+					{ 0, 1 },
+				},
+				[new (0, 1), new (0, 0)],
+				[new (0, 0), new (0, 1)]
+			),
 		};
 
 		foreach (var tc in configs)

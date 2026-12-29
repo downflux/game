@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Numerics;
 using Godot;
 
 namespace DF.X.TileMap.Lib.Algorithms;
@@ -227,33 +228,82 @@ public static class Contour
 		// we reverse the order of the contour. 
 		if (c.Count >= 2)
 		{
-			Vector2I d = c[1] - c[0];
-			Vector2I n = new Vector2I(-Math.Sign(d.Y), Math.Sign(d.X));
+			bool success = false;
+			bool is_clockwise = true;
 
-			Vector2I target_a = c[0] + n;
-			Vector2I target_b = c[1] + n;
-
-			// It is possible that the test points are out of bounds; in this case
-			// we reverse the normal and invert the check.
-			bool is_oob_a = target_a.X < 0 || target_a.Y < 0 || target_a.X >= terraces.GetLength(0) || target_a.Y >= terraces.GetLength(1);
-			bool is_oob_b = target_b.X < 0 || target_b.Y < 0 || target_b.X >= terraces.GetLength(0) || target_b.Y >= terraces.GetLength(1);
-
-			bool reversed = false;
-			if (is_oob_a && is_oob_b)
+			for (int i = 0; i < c.Count - 1 && !success; i++)
 			{
-				reversed = true;
+				Vector2I a = c[i];
+				Vector2I b = c[i + 1];
 
-				target_a = c[0] - n;
-				target_b = c[1] - n;
+				Vector2I d = b - a;
+				Vector2I n = new Vector2I(-Math.Sign(d.Y), Math.Sign(d.X));
 
-				is_oob_a = target_a.X < 0 || target_a.Y < 0 || target_a.X >= terraces.GetLength(0) || target_a.Y >= terraces.GetLength(1);
-				is_oob_b = target_b.X < 0 || target_b.Y < 0 || target_b.X >= terraces.GetLength(0) || target_b.Y >= terraces.GetLength(1);
+				// Consider the first two cells of a contour [a, b], and assume they are
+				// aligned with an axis.
+				//
+				//   0 0
+				//   a b
+				//   1 1
+				//
+				// We will need to check the left side of the vector ab. If the lower
+				// terrace is on the left, the contour is already clockwise. However, if a
+				// and b are on the edge of a map, there is no left side to test.
+				// 
+				//   a b
+				//   1 1
+				//
+				// Therefore, we must fallback to testing the right side of ab. Here, the
+				// contour is clockwise if the right side is of the same terrace height.
+				//
+				// Next, consider another contour which is in a diagonal.
+				//
+				//   0 b
+				//   a 1
+				//
+				// Note that there is no way for the candidate test cell to be
+				// out-of-bounds in a rectangular map.
+				List<Vector2I> candidates = n.LengthSquared() == 1 ? [
+					a + n,
+					b + n,
+				] : [
+					a + new Vector2I((d.X - d.Y) / 2, (d.X + d.Y) / 2),
+				];
+
+				foreach (Vector2I p in candidates)
+				{
+					bool is_oob = p.X < 0 || p.Y < 0 || p.X >= terraces.GetLength(0) || p.Y >= terraces.GetLength(1);
+					if (!is_oob)
+					{
+						success = true;
+						is_clockwise &= terraces[c[0].X, c[0].Y] > terraces[p.X, p.Y];
+					}
+				}
 			}
 
-			bool is_clockwise = reversed ^ (
-				(
-					!is_oob_a && terraces[c[0].X, c[0].Y] > terraces[target_a.X, target_a.Y]) || (
-					!is_oob_b && terraces[c[0].X, c[0].Y] > terraces[target_b.X, target_b.Y]));
+			if (!success)
+			{
+				is_clockwise = false;
+
+				Vector2I a = c[0];
+				Vector2I b = c[1];
+
+				Vector2I d = b - a;
+				Vector2I n = new Vector2I(-Math.Sign(d.Y), Math.Sign(d.X));
+				List<Vector2I> candidates = [
+					a - n,
+					b - n,
+				];
+
+				foreach (Vector2I p in candidates)
+				{
+					bool is_oob = p.X < 0 || p.Y < 0 || p.X >= terraces.GetLength(0) || p.Y >= terraces.GetLength(1);
+					if (!is_oob)
+					{
+						is_clockwise |= terraces[c[0].X, c[0].Y] <= terraces[p.X, p.Y];
+					}
+				}
+			}
 
 			if (inverted_y ^ !is_clockwise)
 			{
