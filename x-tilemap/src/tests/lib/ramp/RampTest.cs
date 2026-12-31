@@ -31,7 +31,7 @@ public class RampTest
       string name,
       DF.X.TileMap.Model.Terrain terrain,
       Vector2I s,
-      DF.X.TileMap.Constants.Ramp.Face want)[]
+      DF.X.TileMap.Constants.Ramp.TmpFace want)[]
     {
       (
         "Simple/NoMatch",
@@ -44,7 +44,7 @@ public class RampTest
           { 0, 0, 0, -1, -1, -1 },
         }),
         new (0, 0),
-        DF.X.TileMap.Constants.Ramp.Face.FACE_NONE
+        DF.X.TileMap.Constants.Ramp.TmpFace.FACE_NONE
       ),
       (
         "Simple/Exact",
@@ -61,7 +61,7 @@ public class RampTest
           { 0, -1, -1, -1, -1, -1 },
         }),
         new (4, 0),
-        DF.X.TileMap.Constants.Ramp.Face.RAMP_SOUTH_SE | DF.X.TileMap.Constants.Ramp.Face.RAMP_SOUTH_SW
+        DF.X.TileMap.Constants.Ramp.TmpFace.RAMP_SOUTH_SE | DF.X.TileMap.Constants.Ramp.TmpFace.RAMP_SOUTH_SW
       ),
       (
         "Simple/HalfMatch",
@@ -74,13 +74,13 @@ public class RampTest
           { 0, 0, 0, -1, -1, -1 },
         }),
         new (0, 0),
-        DF.X.TileMap.Constants.Ramp.Face.RAMP_SOUTH_SW
+        DF.X.TileMap.Constants.Ramp.TmpFace.RAMP_SOUTH_SW
       ),
     };
 
     foreach (var tc in configs)
     {
-      var got = DF.X.TileMap.Lib.Ramp.Lookup.Check(tc.terrain, tc.terrain.Get(tc.s));
+      var got = DF.X.TileMap.Lib.Ramp.Registry.Match(tc.terrain, tc.terrain.Get(tc.s));
 
       AssertThat(got).OverrideFailureMessage(
         String.Format("{0}: Check() = {1}, want = {2}", tc.name, got, tc.want)).IsEqual(tc.want);

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using DF.X.TileMap.Tests.Lib.Ramp;
 
 namespace DF.X.TileMap.Model;
 
@@ -40,9 +41,17 @@ public struct TerrainInfo
 		TERRACE_LEVEL_MOUNTAIN,
 	}
 
-	public Constants.Ramp.Face ValidRampFaces { get; internal set; }
-
 	public bool IsCliffEdge { get; internal set; }
+
+	/// <summary>
+	/// If set to true, this cell's terrace and offset must not be changed.
+	/// </summary>
+	public bool IsImmutable { get; internal set; }
+
+	/// <summary>
+	/// If set to true, this cell is currently part of a ramp already.
+	/// </summary>
+	public bool IsRamp { get; internal set; }
 
 	/// <summary>
 	/// Terrace is the coarse-grain elevation level of a cell. Generally, this is
@@ -90,14 +99,12 @@ public struct TerrainInfo
 /// target of the two terrace levels, indicating how ramp structures will be
 /// oriented. A cliff ramp must be entirely contained within a single contour.
 /// </summary>
-public struct ContourInfo
+public record ContourInfo
 {
-	public Model.TerrainInfo.TerraceLevel Source { get; internal set; }
-	public Model.TerrainInfo.TerraceLevel Target { get; internal set; }
-	public Constants.Ramp.Face Open { get; internal set; }
-	public List<Godot.Vector2I> Segment { get; internal set; } = new();
-
-	public ContourInfo() { }
+	public Model.TerrainInfo.TerraceLevel Source;
+	public Model.TerrainInfo.TerraceLevel Target;
+	public Lib.Ramp.Face Face;
+	public List<Godot.Vector2I> Segment = new();
 }
 
 public class Contours

@@ -6,7 +6,7 @@ namespace DF.X.TileMap.Constants.Ramp;
 /// Face represents the direction towards which the ramp opens.
 /// </summary>
 [Flags]
-public enum Face
+public enum TmpFace
 {
   FACE_NONE = 0,
   RAMP_NORTH_NW = 1 << 1,
