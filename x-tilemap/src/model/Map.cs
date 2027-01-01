@@ -48,17 +48,25 @@ public struct TerrainInfo
 		FLAG_IS_CLIFF_EDGE = 1 << 1,
 
 		/// <summary>
+		/// A cell flagged as cliff-edge locked can no longer have its cliff edge
+		/// property changed. This is used during ramp generation to indicate a
+		/// specific set of tiles are considered "transitional" and are not true
+		/// edges, even if adjacent terrace values are different.
+		/// </summary>
+		FLAG_IS_CLIFF_EDGE_LOCKED = 1 << 2,
+
+		/// <summary>
 		/// A cell flagged as height-locked can no longer have its cell terrace or
 		/// offset mutated, including for the generation of new ramps.
 		/// </summary>
-		FLAG_IS_HEIGHT_LOCKED = 1 << 2,
+		FLAG_IS_HEIGHT_LOCKED = 1 << 3,
 
 		/// <summary>
 		/// Cells flagged as path-locked cannot be used by units for pathfinding.
 		/// 
 		/// TODO(minkezhang): Break into water, ground, or air navigation.
 		/// </summary>
-		FLAG_IS_PATH_LOCKED = 1 << 3,  // For pathfinding.
+		FLAG_IS_PATH_LOCKED = 1 << 4,  // For pathfinding.
 	}
 
 	/// <summary>

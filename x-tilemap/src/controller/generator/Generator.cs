@@ -13,9 +13,10 @@ public enum Features
 	FEATURE_NONE = 0,
 	FEATURE_TERRACE_SMOOTHING = 1 << 1,
 	FEATURE_TERRACE_OFFSET = 1 << 2,
-	FEATURE_TERRACE_OCEAN = 1 << 3,
-	FEATURE_GENERATE_RAMP = 1 << 4,
-	FEATURE_X_DEBUG = 1 << 5,
+	FEATURE_TERRACE_HEAL_OFFSET = 1 << 3,
+	FEATURE_TERRACE_OCEAN = 1 << 4,
+	FEATURE_GENERATE_RAMP = 1 << 5,
+	FEATURE_X_DEBUG = 1 << 6,
 }
 
 /// <summary>
@@ -27,12 +28,12 @@ public enum Features
 public struct Config
 {
 	/// <summary>
-	/// TerrainMaxTerraceVariation represents the maximum relative elevation
+	/// KTerrainMaxTerraceVariation represents the maximum relative elevation
 	/// change with respect to a terrace. Setting to <c>2</c> means the height
 	/// delta is in the closed interval <c>[-2, 2]</c>.
 	/// </summary>
-	public readonly int TerrainMaxTerraceVariation = 2;
-	public readonly int TerrainTerraceElevation = 5;
+	public readonly int KTerrainMaxTerraceVariation = 2;
+	public readonly int KTerrainTerraceElevation = 5;
 
 	public ulong Seed = 0;
 
@@ -75,8 +76,10 @@ public struct Config
 	public Features Features =
 		Features.FEATURE_TERRACE_SMOOTHING |
 		Features.FEATURE_TERRACE_OFFSET |
+		Features.FEATURE_TERRACE_HEAL_OFFSET |
 		Features.FEATURE_TERRACE_OCEAN |
 		Features.FEATURE_GENERATE_RAMP;
+
 	public Config()
 	{
 	}
@@ -164,12 +167,12 @@ public class Terrain
 
 	private void SetCliffEdge(Model.Map m, Config c)
 	{
-		foreach (Model.TerrainInfo ti in Model.Terrain.ForEach(m.Terrain()))
+		foreach (Model.TerrainInfo ti in Model.Terrain.ForEach(m.Terrain()).Where(x => !x.Flags.HasFlag(TerrainInfo.Flag.FLAG_IS_CLIFF_EDGE_LOCKED)))
 		{
 			foreach (Model.TerrainInfo n in Model.Terrain.ForEachNeighbor(
 				m.Terrain(),
 				ti.Position,
-				Model.Terrain.ForEachNeighborFeatures.FEATURE_ORTHOGONAL))
+				Model.Terrain.ForEachNeighborFeatures.FEATURE_DEFAULT))
 			{
 				if (ti.Terrace != n.Terrace)
 				{
@@ -276,6 +279,10 @@ public class Terrain
 							closed[ti.Position.X, ti.Position.Y] = true;
 							m.Terrain().Set(ti.Position, ti);
 						}
+
+						// May changed terrace values of adjacent cells, which means the
+						// the cliff edges may have changed.
+						this.SetCliffEdge(m, c);
 
 						cs.Add(ramp);
 					}
@@ -466,7 +473,21 @@ public class Terrain
 		// Set initial height levels based if the cells are not too close to cliff
 		// edge.
 		foreach (Model.TerrainInfo ti in Model.Terrain.ForEach(m.Terrain()).Where(
-			x => !x.Flags.HasFlag(Model.TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED)))
+			x => x.Flags.HasFlag(Model.TerrainInfo.Flag.FLAG_IS_CLIFF_EDGE)))
+		{
+			foreach (Model.TerrainInfo n in Model.Terrain.ForEachNeighbor(m.Terrain(), ti.Position).Where(
+				x => !x.Flags.HasFlag(Model.TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED)))
+			{
+				m.Terrain().Set(n.Position, n with
+				{
+					Offset = 0,
+					Flags = n.Flags | Model.TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED,
+				});
+			}
+		}
+
+		foreach (Model.TerrainInfo ti in Model.Terrain.ForEach(m.Terrain()).Where(
+		x => !x.Flags.HasFlag(Model.TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED)))
 		{
 			float hn = this.offset_noise.GetNoise2D(ti.Position.X, ti.Position.Y);
 			int offset = (int)Godot.Mathf.Clamp(
@@ -476,12 +497,84 @@ public class Terrain
 					Godot.Mathf.InverseLerp(
 						-0.5,
 						0.5,
-						hn) * (2 * c.TerrainMaxTerraceVariation + 1)),
+						hn) * (2 * c.KTerrainMaxTerraceVariation + 1)),
 				0,
-				2 * c.TerrainMaxTerraceVariation
-			) - c.TerrainMaxTerraceVariation;
+				2 * c.KTerrainMaxTerraceVariation
+			) - c.KTerrainMaxTerraceVariation;
 
-			m.Terrain().Set(ti.Position, ti with { Offset = offset });
+			m.Terrain().Set(
+				ti.Position,
+				ti with
+				{
+					Offset = Math.Clamp((ti.Offset == null ? 0 : ti.Offset.Value) + offset, -c.KTerrainMaxTerraceVariation, c.KTerrainMaxTerraceVariation),
+				});
+		}
+
+		if (c.Features.HasFlag(Features.FEATURE_TERRACE_HEAL_OFFSET))
+		{
+			this.HealOffset(m, c);
+		}
+	}
+
+	/// <summary>
+	/// HealOffset will blend offsets such that no adjacent cells have more than
+	/// a total elevation offset of one.
+	/// 
+	/// Terraces are modeled as having five elevation levels in the closed
+	/// interval [-2, 2]. Terrace levels may change during this process to ensure
+	/// a smooth transition.
+	/// </summary>
+	private void HealOffset(Model.Map m, Config c)
+	{
+		// Because the filter smooths out cells iteratively, we need to run this
+		// operation until the output is stable.
+		bool changed = false;
+
+		int[,] heights = new int[m.Terrain().D.X, m.Terrain().D.Y];
+		foreach (Model.TerrainInfo ti in Model.Terrain.ForEach(m.Terrain()))
+		{
+			heights[ti.Position.X, ti.Position.Y] = (int)ti.Terrace!.Value * c.KTerrainTerraceElevation + (int)ti.Offset!.Value + c.KTerrainMaxTerraceVariation;
+		}
+
+		do
+		{
+			changed = false;
+			foreach (
+				Model.TerrainInfo ti in Model.Terrain.ForEach(m.Terrain()).Where(
+					x => !x.Flags.HasFlag(TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED)))
+			{
+				int v = heights[ti.Position.X, ti.Position.Y];
+				List<Model.TerrainInfo> neighbors = Model.Terrain.ForEachNeighbor(
+					m.Terrain(), ti.Position).Where(
+						x => !x.Flags.HasFlag(TerrainInfo.Flag.FLAG_IS_CLIFF_EDGE)).ToList();
+
+				int max = heights[ti.Position.X, ti.Position.Y];
+				int min = heights[ti.Position.X, ti.Position.Y];
+
+				foreach (Model.TerrainInfo n in neighbors)
+				{
+					int nh = heights[n.Position.X, n.Position.Y];
+					v += nh;
+					max = Math.Max(max, nh);
+					min = Math.Min(min, nh);
+				}
+				v = (int)Godot.Mathf.Round((float)v / (neighbors.Count + 1));
+
+				if (heights[ti.Position.X, ti.Position.Y] != v)
+				{
+					changed = true;
+					heights[ti.Position.X, ti.Position.Y] = Math.Clamp(v, min - 1, max + 1);
+				}
+			}
+		} while (changed);
+
+		foreach (Model.TerrainInfo ti in Model.Terrain.ForEach(m.Terrain()))
+		{
+			m.Terrain().Set(ti.Position, ti with
+			{
+				Terrace = (Model.TerrainInfo.TerraceLevel)(heights[ti.Position.X, ti.Position.Y] / c.KTerrainTerraceElevation),
+				Offset = (heights[ti.Position.X, ti.Position.Y] % c.KTerrainTerraceElevation) - c.KTerrainMaxTerraceVariation,
+			});
 		}
 	}
 

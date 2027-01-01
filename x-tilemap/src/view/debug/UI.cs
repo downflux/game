@@ -23,6 +23,7 @@ public partial class UI : Node2D
 				Features = Controller.Generator.Features.FEATURE_NONE | (
 					this.GetNode<Godot.CheckButton>("Terrain/SmoothTerrace/Value").ButtonPressed ? Controller.Generator.Features.FEATURE_TERRACE_SMOOTHING : Controller.Generator.Features.FEATURE_NONE) | (
 					this.GetNode<Godot.CheckButton>("Terrain/TerraceOffset/Value").ButtonPressed ? Controller.Generator.Features.FEATURE_TERRACE_OFFSET : Controller.Generator.Features.FEATURE_NONE) | (
+					this.GetNode<Godot.CheckButton>("Terrain/TerraceHealOffset/Value").ButtonPressed ? Controller.Generator.Features.FEATURE_TERRACE_HEAL_OFFSET : Controller.Generator.Features.FEATURE_NONE) | (
 					this.GetNode<Godot.CheckButton>("Terrain/GenerateOcean/Value").ButtonPressed ? Controller.Generator.Features.FEATURE_TERRACE_OCEAN : Controller.Generator.Features.FEATURE_NONE) | (
 					this.GetNode<Godot.CheckButton>("Structures/GenerateRamp/Value").ButtonPressed ? Controller.Generator.Features.FEATURE_GENERATE_RAMP : Controller.Generator.Features.FEATURE_NONE) | (
 					this.GetNode<Godot.CheckButton>("XDebug/Value").ButtonPressed ? Controller.Generator.Features.FEATURE_X_DEBUG : Controller.Generator.Features.FEATURE_NONE),
@@ -42,6 +43,7 @@ public partial class UI : Node2D
 			this.GetNode<Godot.HSlider>("Terrain/TerraceSize/Value").Value = value.TerrainTerraceSize;
 			this.GetNode<Godot.CheckButton>("Terrain/SmoothTerrace/Value").ButtonPressed = value.Features.HasFlag(Controller.Generator.Features.FEATURE_TERRACE_SMOOTHING);
 			this.GetNode<Godot.CheckButton>("Terrain/TerraceOffset/Value").ButtonPressed = value.Features.HasFlag(Controller.Generator.Features.FEATURE_TERRACE_OFFSET);
+			this.GetNode<Godot.CheckButton>("Terrain/TerraceHealOffset/Value").ButtonPressed = value.Features.HasFlag(Controller.Generator.Features.FEATURE_TERRACE_HEAL_OFFSET);
 			this.GetNode<Godot.CheckButton>("Terrain/GenerateOcean/Value").ButtonPressed = value.Features.HasFlag(Controller.Generator.Features.FEATURE_TERRACE_OCEAN);
 			this.GetNode<Godot.CheckButton>("Structures/GenerateRamp/Value").ButtonPressed = value.Features.HasFlag(Controller.Generator.Features.FEATURE_GENERATE_RAMP);
 			this.GetNode<Godot.CheckButton>("XDebug/Value").ButtonPressed = value.Features.HasFlag(Controller.Generator.Features.FEATURE_X_DEBUG);
@@ -59,6 +61,7 @@ public partial class UI : Node2D
 		this.GetNode<Godot.HSlider>("Terrain/TerraceSize/Value").ValueChanged += _v => this.IsChangedEventHandler?.Invoke(this, this.Config);
 		this.GetNode<Godot.CheckButton>("Terrain/SmoothTerrace/Value").Toggled += _v => this.IsChangedEventHandler?.Invoke(this, this.Config);
 		this.GetNode<Godot.CheckButton>("Terrain/TerraceOffset/Value").Toggled += _v => this.IsChangedEventHandler?.Invoke(this, this.Config);
+		this.GetNode<Godot.CheckButton>("Terrain/TerraceHealOffset/Value").Toggled += _v => this.IsChangedEventHandler?.Invoke(this, this.Config);
 		this.GetNode<Godot.CheckButton>("Terrain/GenerateOcean/Value").Toggled += _v => this.IsChangedEventHandler?.Invoke(this, this.Config);
 		this.GetNode<Godot.CheckButton>("Structures/GenerateRamp/Value").Toggled += _v => this.IsChangedEventHandler?.Invoke(this, this.Config);
 		this.GetNode<Godot.CheckButton>("XDebug/Value").Toggled += _v => this.IsChangedEventHandler?.Invoke(this, this.Config);
