@@ -5,14 +5,31 @@ using Godot;
 
 namespace DF.X.TileMap.Lib.Ramp;
 
+/// <summary>
+/// Face represents the direction in which the ramp opens up. We define this
+/// direction as the vector with tail on a cell of the higher terrace,
+/// pointing towards the lower terrace.
+/// 
+/// Note that this is defined for normal, non-inverted-Y coordinates. That is,
+/// a <c>FACE_NORTH</c> ramp will actually point down on the screen as drawn in
+/// Godot.
+/// </summary>
 public enum Face
 {
-  FACE_NONE = 0,
-  FACE_NORTH = 1 << 1,
-  FACE_NORTHEAST = 1 << 2,
-  FACE_SOUTH = 1 << 3,
+  FACE_NONE,
+  FACE_NORTH,
+  FACE_NORTHEAST,
+  FACE_SOUTH,
 }
 
+/// <summary>
+/// RampComponent defines the logical section of the ramp.
+/// 
+/// A ramp is defined by a continuous, counterclockwise (i.e. NW, N, NE) contour
+/// lying on the higher terrace of a terrace boundary. Note that we are still
+/// thinking in non-inverted-Y coordinates here -- as drawn in Godot, this
+/// contour will appear clockwise on screen.
+/// </summary>
 public enum RampComponent
 {
   COMPONENT_NONE,
@@ -49,8 +66,7 @@ public record Ramp
 
   public (Model.ContourInfo, List<Model.TerrainInfo>) Diff(
     Model.Terrain terrain,
-    Model.ContourInfo c,
-    bool invert_y)
+    Model.ContourInfo c)
   {
     Dictionary<Vector2I, Model.TerrainInfo> diff = [];
     int? head = null;
@@ -61,21 +77,21 @@ public record Ramp
       Model.TerrainInfo ti = terrain.Get(c.Segment[i]);
       if (head == null)
       {
-        if (this.Head.Match(terrain, ti, invert_y))
+        if (this.Head.Match(terrain, ti))
         {
           head = i;
         }
         continue;
       }
 
-      if (this.Tail.Match(terrain, ti, invert_y))
+      if (this.Tail.Match(terrain, ti))
       {
         tail = i;
         continue;
       }
 
       // All cells between head and tail must conform to a specific structure.
-      if (this.Body.Match(terrain, ti, invert_y))
+      if (this.Body.Match(terrain, ti))
       {
         continue;
       }
@@ -99,8 +115,7 @@ public record Ramp
 
     foreach (Model.TerrainInfo ti in this.Head.Diff(
       terrain,
-      terrain.Get(c.Segment[head.Value]),
-      invert_y))
+      terrain.Get(c.Segment[head.Value])))
     {
       if (
         !diff.ContainsKey(ti.Position) ||
@@ -114,8 +129,7 @@ public record Ramp
     {
       foreach (Model.TerrainInfo ti in this.Body.Diff(
         terrain,
-        terrain.Get(c.Segment[i]),
-        invert_y))
+        terrain.Get(c.Segment[i])))
       {
         if (
           !diff.ContainsKey(ti.Position) ||
@@ -128,8 +142,7 @@ public record Ramp
 
     foreach (Model.TerrainInfo ti in this.Tail.Diff(
       terrain,
-      terrain.Get(c.Segment[tail.Value]),
-      invert_y))
+      terrain.Get(c.Segment[tail.Value])))
     {
       if (
         !diff.ContainsKey(ti.Position) ||
@@ -179,13 +192,13 @@ public record Ramp
     }, diff.Values.ToList());
   }
 
-  public bool Match(Model.Terrain terrain, Model.TerrainInfo ti, bool invert_y)
+  public bool Match(Model.Terrain terrain, Model.TerrainInfo ti)
   {
     return new List<Component>() {
       this.Head,
       this.Body,
       this.Tail,
-    }.Any(x => x.Match(terrain, ti, invert_y));
+    }.Any(x => x.Match(terrain, ti));
   }
 }
 
@@ -232,12 +245,9 @@ public record Component
   /// Diff returns the set of mutations necessary to implement a ramp component
   /// at the given tile in the terrain.
   /// </summary>
-  /// <param name="invert_y">Set to true for Godot coordinates.</param>
-  /// <returns></returns>
   public List<Model.TerrainInfo> Diff(
     Model.Terrain terrain,
-    Model.TerrainInfo ti,
-    bool invert_y)
+    Model.TerrainInfo ti)
   {
     List<Model.TerrainInfo> diff = [];
     for (int i = 0; i < this.Mask.GetLength(0); i++)
@@ -273,11 +283,9 @@ public record Component
   /// Match checks if the current ramp component may fit around the given
   /// terrain tile.
   /// </summary>
-  /// <param name="invert_y">Set to true for Godot coordinates.</param>
   public bool Match(
     Model.Terrain terrain,
-    Model.TerrainInfo ti,
-    bool invert_y)
+    Model.TerrainInfo ti)
   {
     Godot.Vector2I min = ti.Position - this.Root;
     Godot.Vector2I max = ti.Position - this.Root + new Godot.Vector2I(this.Mask.GetLength(0) - 1, this.Mask.GetLength(1) - 1);
@@ -323,7 +331,7 @@ public static class Registry
 {
   internal static readonly List<Ramp> templates = [
     new Ramp() {
-      Face = Face.FACE_SOUTH,
+      Face = Face.FACE_NORTH,
       components = [
         new Component {
           RampComponent = RampComponent.COMPONENT_HEAD,
@@ -461,7 +469,7 @@ public static class Registry
 
   public static (Model.ContourInfo, List<Model.TerrainInfo>) Diff(
     Model.Terrain terrain,
-    Model.ContourInfo c, bool invert_y = false)
+    Model.ContourInfo c)
   {
     Godot.GD.Print("DEBUG(Ramp.cs): Diff c = [",
       String.Join(
@@ -469,18 +477,17 @@ public static class Registry
         c.Segment.Select(
           p => String.Format("({0}, {1})", p.X, p.Y))),
       "]");
-    return Registry.templates.First(x => x.Face == c.Face).Diff(terrain, c, invert_y);
+    return Registry.templates.First(x => x.Face == c.Face).Diff(terrain, c);
   }
 
   public static List<Face> Match(
     Model.Terrain terrain,
-    Model.TerrainInfo ti,
-    bool invert_y = false)
+    Model.TerrainInfo ti)
   {
     List<Face> valid = new();
     foreach (Ramp t in Registry.templates)
     {
-      if (t.Match(terrain, ti, invert_y))
+      if (t.Match(terrain, ti))
       {
         valid.Add(t.Face);
       }

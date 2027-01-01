@@ -45,42 +45,42 @@ public class ComponentTest
     {
       (
         "NoMatch/Trivial",
-        ComponentTest.Ramp(DF.X.TileMap.Lib.Ramp.Face.FACE_SOUTH).Body,
+        ComponentTest.Ramp(DF.X.TileMap.Lib.Ramp.Face.FACE_NORTH).Body,
         ToTerrain(new int[1, 1]{ { 0 } }),
         new (0, 0),
         false
       ),
       (
         "NoMatch/Mismatch",
-        ComponentTest.Ramp(DF.X.TileMap.Lib.Ramp.Face.FACE_SOUTH).Body,
+        ComponentTest.Ramp(DF.X.TileMap.Lib.Ramp.Face.FACE_NORTH).Body,
         ToTerrain(new int[1, 8]{ { 1, 1, /* ti */ 1, 1, 0, 0, 0, 0 } }),
         new (0, 2),
         true
       ),
       (
         "NoMatch/OOB",
-        ComponentTest.Ramp(DF.X.TileMap.Lib.Ramp.Face.FACE_SOUTH).Body,
+        ComponentTest.Ramp(DF.X.TileMap.Lib.Ramp.Face.FACE_NORTH).Body,
         ToTerrain(new int[1, 6]{ { 1, 1, 1, 0, 0, /* ti */ 0 } }),
         new (0, 5),
         true
       ),
       (
         "NoMatch/WrongTerrace",
-        ComponentTest.Ramp(DF.X.TileMap.Lib.Ramp.Face.FACE_SOUTH).Body,
+        ComponentTest.Ramp(DF.X.TileMap.Lib.Ramp.Face.FACE_NORTH).Body,
         ToTerrain(new int[1, 6]{ { 1, 2, /* ti */ 1, 0, 0, 0 } }),
         new (0, 2),
         true
       ),
       (
         "Match/Exact",
-        ComponentTest.Ramp(DF.X.TileMap.Lib.Ramp.Face.FACE_SOUTH).Body,
+        ComponentTest.Ramp(DF.X.TileMap.Lib.Ramp.Face.FACE_NORTH).Body,
         ToTerrain(new int[1, 6]{ { 1, 1, /* ti */ 1, 0, 0, 0 } }),
         new (0, 2),
         true
       ),
       (
         "Match/Submatch",
-        ComponentTest.Ramp(DF.X.TileMap.Lib.Ramp.Face.FACE_SOUTH).Body,
+        ComponentTest.Ramp(DF.X.TileMap.Lib.Ramp.Face.FACE_NORTH).Body,
         ToTerrain(new int[1, 8]{ { 1, 1, 1, /* ti */ 1, 0, 0, 0, 0 } }),
         new (0, 3),
         true
@@ -89,7 +89,7 @@ public class ComponentTest
 
     foreach (var tc in configs)
     {
-      var got = tc.component.Match(tc.terrain, tc.terrain.Get(tc.s), true);
+      var got = tc.component.Match(tc.terrain, tc.terrain.Get(tc.s));
       AssertBool(got).OverrideFailureMessage(
         String.Format("{0}: Match() = {1}, want = {2}", tc.name, got, tc.want)).Equals(tc.want);
     }

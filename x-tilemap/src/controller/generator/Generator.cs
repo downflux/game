@@ -236,9 +236,7 @@ public class Terrain
 			{
 				mask[ti.Position.X, ti.Position.Y] = Lib.Ramp.Registry.Match(
 					m.Terrain(),
-					ti,
-					true
-				).Any(x => x == face);
+					ti).Any(x => x == face);
 			}
 
 			foreach (List<Godot.Vector2I> s in Lib.Algorithms.Contour.Get(mask))
@@ -265,8 +263,7 @@ public class Terrain
 						Model.ContourInfo ramp,
 						List<TerrainInfo> mutations) = Lib.Ramp.Registry.Diff(
 							m.Terrain(),
-							line,
-							true);
+							line);
 
 					GD.Print("DEBUG(Generator.cs): Generate Ramp diff count = ", mutations.Count, " len(ramp) = ", ramp.Segment.Count);
 
