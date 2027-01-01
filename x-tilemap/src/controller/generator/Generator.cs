@@ -265,8 +265,6 @@ public class Terrain
 							m.Terrain(),
 							line);
 
-					GD.Print("DEBUG(Generator.cs): Generate Ramp diff count = ", mutations.Count, " len(ramp) = ", ramp.Segment.Count);
-
 					if (ramp.Segment.Count >= Generator.Terrain.k_min_ramp_width)
 					{
 						foreach (Model.TerrainInfo ti in mutations)
@@ -290,19 +288,6 @@ public class Terrain
 		}
 
 		m.Terrain().Contours().Set(cs);
-
-		Godot.GD.Print(
-			"DEBUG(Generator.cs): GenerateRamp cs = {",
-			String.Join(", ", cs.Select(
-				x => String.Format(
-					"[{0}]",
-					String.Join(
-						", ",
-						x.Segment.Select(
-							p => String.Format("({0}, {1})", p.X, p.Y))))
-			)),
-			"}"
-		);
 
 		if (c.Features.HasFlag(Features.FEATURE_TERRACE_SMOOTHING))
 		{

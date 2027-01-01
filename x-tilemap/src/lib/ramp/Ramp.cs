@@ -19,7 +19,12 @@ public enum Face
   FACE_NONE,
   FACE_NORTH,
   FACE_NORTHEAST,
+  FACE_EAST,
+  FACE_SOUTHEAST,
   FACE_SOUTH,
+  FACE_SOUTHWEST,
+  FACE_WEST,
+  FACE_NORTHWEST,
 }
 
 /// <summary>
@@ -40,6 +45,15 @@ public enum RampComponent
 
 public record Ramp
 {
+  internal Ramp Rotate()
+  {
+    return this with
+    {
+      Face = ((int)this.Face <= 2 ? this.Face + 8 : this.Face) - 2,
+      components = this.components.Select(x => x.Rotate()).ToList(),
+    };
+  }
+
   public Face Face;
   internal List<Component> components = [];
   public Component Head
@@ -110,8 +124,6 @@ public record Ramp
     {
       return (c with { Segment = [] }, []);
     }
-
-    GD.Print("DEBUG(Ramp.cs): Diff head = ", head, ", tail = ", tail);
 
     foreach (Model.TerrainInfo ti in this.Head.Diff(
       terrain,
@@ -204,6 +216,37 @@ public record Ramp
 
 public record Component
 {
+  /// <summary>
+  /// rotate rotates a 2D array counterclockwise.
+  /// </summary>
+  private static T[,] rotate<T>(T[,] data)
+  {
+    int xs = data.GetLength(0);
+    int ys = data.GetLength(1);
+
+    T[,] result = new T[ys, xs];
+    for (int i = 0; i < xs; i++)
+    {
+      for (int j = 0; j < ys; j++)
+      {
+        result[ys - 1 - j, i] = data[i, j];
+      }
+    }
+
+    return result;
+  }
+
+  internal Component Rotate()
+  {
+    return this with
+    {
+      Mask = Component.rotate(this.Mask),
+      Terrace = Component.rotate(this.Terrace),
+      Offset = Component.rotate(this.Offset),
+      Flags = Component.rotate(this.Flags),
+    };
+  }
+
   [Flags]
   internal enum M
   {
@@ -329,10 +372,10 @@ public record Component
 
 public static class Registry
 {
-  internal static readonly List<Ramp> templates = [
-    new Ramp() {
-      Face = Face.FACE_NORTH,
-      components = [
+  private static Ramp ramp_north = new Ramp()
+  {
+    Face = Face.FACE_NORTH,
+    components = [
         new Component {
           RampComponent = RampComponent.COMPONENT_HEAD,
           Mask = new Component.M[4, 6] {
@@ -459,7 +502,13 @@ public static class Registry
           },
         },
       ],
-    }
+  };
+
+  internal static readonly List<Ramp> templates = [
+    ramp_north,
+    ramp_north.Rotate(),
+    ramp_north.Rotate().Rotate(),
+    ramp_north.Rotate().Rotate().Rotate(),
   ];
 
   public static List<Face> SupportedFaces()
@@ -471,12 +520,6 @@ public static class Registry
     Model.Terrain terrain,
     Model.ContourInfo c)
   {
-    Godot.GD.Print("DEBUG(Ramp.cs): Diff c = [",
-      String.Join(
-        ", ",
-        c.Segment.Select(
-          p => String.Format("({0}, {1})", p.X, p.Y))),
-      "]");
     return Registry.templates.First(x => x.Face == c.Face).Diff(terrain, c);
   }
 
