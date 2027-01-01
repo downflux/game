@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Xml.Schema;
 using DF.X.TileMap.Model;
 using Godot;
 
@@ -204,10 +203,7 @@ public class Terrain
 		{
 			for (var source = target + 1; source <= Model.TerrainInfo.TerraceLevel.Max(); source++)
 			{
-				foreach (Lib.Ramp.Face f in new List<Lib.Ramp.Face>{
-					Lib.Ramp.Face.FACE_NORTH,
-					Lib.Ramp.Face.FACE_SOUTH,
-				})
+				foreach (Lib.Ramp.Face f in Lib.Ramp.Registry.SupportedFaces())
 				{
 					cliff_edges.Add((source, target, f));
 				}
@@ -230,8 +226,10 @@ public class Terrain
 					x =>
 						// Filter out already-generated ramps.
 						!x.Flags.HasFlag(Model.TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED) &&
+
 						x.Flags.HasFlag(Model.TerrainInfo.Flag.FLAG_IS_CLIFF_EDGE) &&
 						x.Terrace == source &&
+
 						// Filter out otherwise visited cells, e.g. transitional cells
 						// and ramp bodies.
 						!closed[x.Position.X, x.Position.Y]))
@@ -272,7 +270,7 @@ public class Terrain
 
 					GD.Print("DEBUG(Generator.cs): Generate Ramp diff count = ", mutations.Count, " len(ramp) = ", ramp.Segment.Count);
 
-					if (ramp.Segment.Count > Generator.Terrain.k_min_ramp_width)
+					if (ramp.Segment.Count >= Generator.Terrain.k_min_ramp_width)
 					{
 						foreach (Model.TerrainInfo ti in mutations)
 						{
@@ -282,6 +280,10 @@ public class Terrain
 
 						// May changed terrace values of adjacent cells, which means the
 						// the cliff edges may have changed.
+						//
+						// TODO(minkezhang): Check if we can skip setting the cliff edge
+						// for all cells -- perhaps just the neighbors of the mutations
+						// that are not mutations themselves?
 						this.SetCliffEdge(m, c);
 
 						cs.Add(ramp);
@@ -461,12 +463,6 @@ public class Terrain
 	/// <summary>
 	/// SetOffset will set the map height levels relative to their underlying
 	/// terrace.
-	/// 
-	/// Currently, there may be cells whose offsets remain null after calling
-	/// this function.
-	/// 
-	/// TODO(minkezhang): Implement height blending in this function to ensure
-	/// all cells have a non-null offset value.
 	/// </summary>
 	private void SetOffset(Model.Map m, Config c)
 	{
@@ -545,22 +541,35 @@ public class Terrain
 				Model.TerrainInfo ti in Model.Terrain.ForEach(m.Terrain()).Where(
 					x => !x.Flags.HasFlag(TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED)))
 			{
-				int v = heights[ti.Position.X, ti.Position.Y];
+				int hti = heights[ti.Position.X, ti.Position.Y];
+				int v = hti;
+				int max = hti;
+				int min = hti;
+
 				List<Model.TerrainInfo> neighbors = Model.Terrain.ForEachNeighbor(
 					m.Terrain(), ti.Position).Where(
 						x => !x.Flags.HasFlag(TerrainInfo.Flag.FLAG_IS_CLIFF_EDGE)).ToList();
 
-				int max = heights[ti.Position.X, ti.Position.Y];
-				int min = heights[ti.Position.X, ti.Position.Y];
+				int d = neighbors.Count + 1;
 
 				foreach (Model.TerrainInfo n in neighbors)
 				{
-					int nh = heights[n.Position.X, n.Position.Y];
-					v += nh;
-					max = Math.Max(max, nh);
-					min = Math.Min(min, nh);
+					int hn = heights[n.Position.X, n.Position.Y];
+					v += hn;
+					max = Math.Max(max, hn);
+					min = Math.Min(min, hn);
+
+					// Weigh the locked cells more to ensure smooth transition.
+					//
+					// TODO(minkezhang): Check if there is a way to guarantee this
+					// behavior.
+					if (n.Flags.HasFlag(TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED))
+					{
+						v += hn;
+						d += 1;
+					}
 				}
-				v = (int)Godot.Mathf.Round((float)v / (neighbors.Count + 1));
+				v = (int)Godot.Mathf.Round((float)v / d);
 
 				if (heights[ti.Position.X, ti.Position.Y] != v)
 				{

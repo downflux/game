@@ -1,7 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.ComponentModel;
-using System.Dynamic;
 using System.Linq;
 using Godot;
 
@@ -67,7 +65,6 @@ public record Ramp
         {
           head = i;
         }
-
         continue;
       }
 
@@ -83,7 +80,7 @@ public record Ramp
         continue;
       }
 
-      // Contour no longer matches body nor tail. No valid end to the current
+      // Contour no longer matches body or tail. No valid end to the current
       // head.
       if (tail != null)
       {
@@ -231,6 +228,12 @@ public record Component
   internal int[,] Offset = new int[0, 0];
   internal Model.TerrainInfo.Flag[,] Flags = new Model.TerrainInfo.Flag[0, 0];
 
+  /// <summary>
+  /// Diff returns the set of mutations necessary to implement a ramp component
+  /// at the given tile in the terrain.
+  /// </summary>
+  /// <param name="invert_y">Set to true for Godot coordinates.</param>
+  /// <returns></returns>
   public List<Model.TerrainInfo> Diff(
     Model.Terrain terrain,
     Model.TerrainInfo ti,
@@ -266,6 +269,11 @@ public record Component
     return diff;
   }
 
+  /// <summary>
+  /// Match checks if the current ramp component may fit around the given
+  /// terrain tile.
+  /// </summary>
+  /// <param name="invert_y">Set to true for Godot coordinates.</param>
   public bool Match(
     Model.Terrain terrain,
     Model.TerrainInfo ti,
@@ -445,6 +453,11 @@ public static class Registry
       ],
     }
   ];
+
+  public static List<Face> SupportedFaces()
+  {
+    return Registry.templates.Select(x => x.Face).Distinct().ToList();
+  }
 
   public static (Model.ContourInfo, List<Model.TerrainInfo>) Diff(
     Model.Terrain terrain,

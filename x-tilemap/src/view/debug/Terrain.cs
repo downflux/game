@@ -11,7 +11,7 @@ public partial class Terrain : TileMapLayer
 		foreach (Model.TerrainInfo ti in Model.Terrain.ForEach(m.Terrain()))
 		{
 			Vector2I atlas = new(-1, (int)ti.Terrace);
-			if (ti.CliffDistance == 0)
+			if (ti.Flags.HasFlag(Model.TerrainInfo.Flag.FLAG_IS_CLIFF_EDGE))
 			{
 				atlas = new(5, atlas.Y);
 			}
