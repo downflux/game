@@ -225,7 +225,11 @@ public class Terrain
 					x => x.IsCliffEdge && x.Terrace == source && (
 						!closed[x.Position.X, x.Position.Y])))
 			{
-				mask[ti.Position.X, ti.Position.Y] = Lib.Ramp.Registry.Match(m.Terrain(), ti).Any(x => x == face); ;
+				mask[ti.Position.X, ti.Position.Y] = Lib.Ramp.Registry.Match(
+					m.Terrain(),
+					ti,
+					true
+				).Any(x => x == face);
 			}
 
 			foreach (List<Godot.Vector2I> s in Lib.Algorithms.Contour.Get(mask))
@@ -250,8 +254,13 @@ public class Terrain
 				{
 					(
 						Model.ContourInfo ramp,
-						List<TerrainInfo> mutations) = Lib.Ramp.Registry.Diff(m.Terrain(), line);
+						List<TerrainInfo> mutations) = Lib.Ramp.Registry.Diff(
+							m.Terrain(),
+							line,
+							true);
+
 					GD.Print("DEBUG(Generator.cs): Generate Ramp diff count = ", mutations.Count, " len(ramp) = ", ramp.Segment.Count);
+
 					if (ramp.Segment.Count > Generator.Terrain.k_min_ramp_width)
 					{
 						foreach (Model.TerrainInfo ti in mutations)

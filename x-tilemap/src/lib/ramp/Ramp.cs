@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Linq;
 using Godot;
 
@@ -20,7 +21,10 @@ public record Ramp
   public Component Body = new();
   public Component Tail = new();
 
-  public (Model.ContourInfo, List<Model.TerrainInfo>) Diff(Model.Terrain terrain, Model.ContourInfo c)
+  public (Model.ContourInfo, List<Model.TerrainInfo>) Diff(
+    Model.Terrain terrain,
+    Model.ContourInfo c,
+    bool invert_y)
   {
     Dictionary<Vector2I, Model.TerrainInfo> diff = [];
     int? head = null;
@@ -31,30 +35,34 @@ public record Ramp
       Model.TerrainInfo ti = terrain.Get(c.Segment[i]);
       if (head == null)
       {
-        if (this.Head.Match(terrain, ti))
+        if (this.Head.Match(terrain, ti, invert_y))
         {
           head = i;
         }
+
+        continue;
       }
-      else
+
+      if (this.Tail.Match(terrain, ti, invert_y))
       {
-        if (!this.Tail.Match(terrain, ti))
-        {
-          if (this.Body.Match(terrain, ti))
-          {
-            continue;
-          }
-          else
-          {
-            head = null;
-            continue;
-          }
-        }
-        else
-        {
-          tail = i;
-        }
+        tail = i;
+        continue;
       }
+
+      // All cells between head and tail must conform to a specific structure.
+      if (this.Body.Match(terrain, ti, invert_y))
+      {
+        continue;
+      }
+
+      // Contour no longer matches body nor tail. No valid end to the current
+      // head.
+      if (tail != null)
+      {
+        break;
+      }
+
+      head = null;
     }
 
     if (head == null || tail == null)
@@ -64,7 +72,10 @@ public record Ramp
 
     GD.Print("DEBUG(Ramp.cs): Diff head = ", head, ", tail = ", tail);
 
-    foreach (Model.TerrainInfo ti in this.Head.Diff(terrain, terrain.Get(c.Segment[head.Value])))
+    foreach (Model.TerrainInfo ti in this.Head.Diff(
+      terrain,
+      terrain.Get(c.Segment[head.Value]),
+      invert_y))
     {
       if (!diff.ContainsKey(ti.Position) || !diff[ti.Position].IsImmutable)
       {
@@ -74,7 +85,10 @@ public record Ramp
 
     for (int i = head!.Value + 1; i < tail.Value; i++)
     {
-      foreach (Model.TerrainInfo ti in this.Body.Diff(terrain, terrain.Get(c.Segment[i])))
+      foreach (Model.TerrainInfo ti in this.Body.Diff(
+        terrain,
+        terrain.Get(c.Segment[i]),
+        invert_y))
       {
         if (!diff.ContainsKey(ti.Position) || !diff[ti.Position].IsImmutable)
         {
@@ -83,7 +97,10 @@ public record Ramp
       }
     }
 
-    foreach (Model.TerrainInfo ti in this.Tail.Diff(terrain, terrain.Get(c.Segment[tail.Value])))
+    foreach (Model.TerrainInfo ti in this.Tail.Diff(
+      terrain,
+      terrain.Get(c.Segment[tail.Value]),
+      invert_y))
     {
       if (!diff.ContainsKey(ti.Position) || !diff[ti.Position].IsImmutable)
       {
@@ -97,13 +114,13 @@ public record Ramp
     }, diff.Values.ToList());
   }
 
-  public bool Match(Model.Terrain terrain, Model.TerrainInfo ti)
+  public bool Match(Model.Terrain terrain, Model.TerrainInfo ti, bool invert_y)
   {
     return new List<Component>() {
       this.Head,
       this.Body,
       this.Tail,
-    }.Any(x => x.Match(terrain, ti));
+    }.Any(x => x.Match(terrain, ti, invert_y));
   }
 }
 
@@ -118,7 +135,7 @@ public record Component
 
     MASK_ROOT = 1 << 3,
 
-    MASK_EITHER = MASK_SOURCE | MASK_TARGET,
+    MASK_IGNORE = MASK_SOURCE | MASK_TARGET,
   }
 
   internal Vector2I Root
@@ -145,7 +162,10 @@ public record Component
   internal bool[,] IsImmutable = new bool[0, 0];
   internal bool[,] IsCliffEdge = new bool[0, 0];
 
-  public List<Model.TerrainInfo> Diff(Model.Terrain terrain, Model.TerrainInfo ti)
+  public List<Model.TerrainInfo> Diff(
+    Model.Terrain terrain,
+    Model.TerrainInfo ti,
+    bool invert_y)
   {
     List<Model.TerrainInfo> diff = [];
     for (int i = 0; i < this.Mask.GetLength(0); i++)
@@ -173,7 +193,10 @@ public record Component
     return diff;
   }
 
-  public bool Match(Model.Terrain terrain, Model.TerrainInfo ti)
+  public bool Match(
+    Model.Terrain terrain,
+    Model.TerrainInfo ti,
+    bool invert_y)
   {
     Godot.Vector2I min = ti.Position - this.Root;
     Godot.Vector2I max = ti.Position - this.Root + new Godot.Vector2I(this.Mask.GetLength(0) - 1, this.Mask.GetLength(1) - 1);
@@ -212,126 +235,86 @@ public record Component
 
 public static class Registry
 {
-  static readonly List<Ramp> templates = [
+  internal static readonly List<Ramp> templates = [
     new Ramp() {
       Face = Face.FACE_SOUTH,
         Head = new Component {
-          Mask = new Component.M[7, 6] {
-            { Component.M.MASK_SOURCE, Component.M.MASK_EITHER, Component.M.MASK_EITHER, Component.M.MASK_TARGET, Component.M.MASK_TARGET, Component.M.MASK_TARGET },
-            { Component.M.MASK_SOURCE, Component.M.MASK_EITHER, Component.M.MASK_EITHER, Component.M.MASK_TARGET, Component.M.MASK_TARGET, Component.M.MASK_TARGET },
-            { Component.M.MASK_SOURCE, Component.M.MASK_EITHER, Component.M.MASK_EITHER, Component.M.MASK_TARGET, Component.M.MASK_TARGET, Component.M.MASK_TARGET },
-            { Component.M.MASK_SOURCE, Component.M.MASK_EITHER, Component.M.MASK_EITHER, Component.M.MASK_TARGET, Component.M.MASK_TARGET, Component.M.MASK_TARGET },
-            { Component.M.MASK_SOURCE | Component.M.MASK_ROOT, Component.M.MASK_TARGET, Component.M.MASK_TARGET, Component.M.MASK_TARGET, Component.M.MASK_TARGET, Component.M.MASK_TARGET },
-            { Component.M.MASK_SOURCE, Component.M.MASK_TARGET, Component.M.MASK_TARGET, Component.M.MASK_TARGET, Component.M.MASK_TARGET, Component.M.MASK_TARGET },
-            { Component.M.MASK_SOURCE, Component.M.MASK_TARGET, Component.M.MASK_TARGET, Component.M.MASK_TARGET, Component.M.MASK_TARGET, Component.M.MASK_TARGET },
+          Mask = new Component.M[3, 6] {
+            { Component.M.MASK_SOURCE, Component.M.MASK_SOURCE, Component.M.MASK_SOURCE | Component.M.MASK_ROOT, Component.M.MASK_TARGET, Component.M.MASK_TARGET, Component.M.MASK_TARGET },
+            { Component.M.MASK_SOURCE, Component.M.MASK_SOURCE, Component.M.MASK_SOURCE,                         Component.M.MASK_TARGET, Component.M.MASK_TARGET, Component.M.MASK_TARGET },
+            { Component.M.MASK_SOURCE, Component.M.MASK_SOURCE, Component.M.MASK_SOURCE,                         Component.M.MASK_TARGET, Component.M.MASK_TARGET, Component.M.MASK_TARGET },
           },
-          Terrace = new Component.M[7, 6] {
-            { Component.M.MASK_SOURCE, Component.M.MASK_SOURCE, Component.M.MASK_SOURCE, Component.M.MASK_TARGET, Component.M.MASK_TARGET, Component.M.MASK_TARGET },
-            { Component.M.MASK_SOURCE, Component.M.MASK_SOURCE, Component.M.MASK_SOURCE, Component.M.MASK_TARGET, Component.M.MASK_TARGET, Component.M.MASK_TARGET },
-            { Component.M.MASK_SOURCE, Component.M.MASK_SOURCE, Component.M.MASK_SOURCE, Component.M.MASK_TARGET, Component.M.MASK_TARGET, Component.M.MASK_TARGET },
-            { Component.M.MASK_SOURCE, Component.M.MASK_SOURCE, Component.M.MASK_SOURCE, Component.M.MASK_TARGET, Component.M.MASK_TARGET, Component.M.MASK_TARGET },
-            { Component.M.MASK_SOURCE, Component.M.MASK_SOURCE, Component.M.MASK_SOURCE, Component.M.MASK_TARGET, Component.M.MASK_TARGET, Component.M.MASK_TARGET },
-            { Component.M.MASK_SOURCE, Component.M.MASK_TARGET, Component.M.MASK_TARGET, Component.M.MASK_TARGET, Component.M.MASK_TARGET, Component.M.MASK_TARGET },
-            { Component.M.MASK_SOURCE, Component.M.MASK_TARGET, Component.M.MASK_TARGET, Component.M.MASK_TARGET, Component.M.MASK_TARGET, Component.M.MASK_TARGET },
+          Terrace = new Component.M[3, 6] {
+            { Component.M.MASK_SOURCE, Component.M.MASK_SOURCE, Component.M.MASK_SOURCE,                         Component.M.MASK_TARGET, Component.M.MASK_TARGET, Component.M.MASK_TARGET },
+            { Component.M.MASK_SOURCE, Component.M.MASK_SOURCE, Component.M.MASK_SOURCE,                         Component.M.MASK_TARGET, Component.M.MASK_TARGET, Component.M.MASK_TARGET },
+            { Component.M.MASK_SOURCE, Component.M.MASK_SOURCE, Component.M.MASK_SOURCE,                         Component.M.MASK_TARGET, Component.M.MASK_TARGET, Component.M.MASK_TARGET },
           },
-          Offset = new int[7, 6] {
-            { 0, -1, -2, 2, 1, 0 },
-            { 0, -1, -2, 2, 1, 0 },
-            { 0, -1, -2, 2, 1, 0 },
-            { 0, -1, -2, 2, 1, 0 },
-            { 0, -1, -2, 2, 1, 0 },
-            { 0, 0, 0, 0, 0, 0 },
-            { 0, 0, 0, 0, 0, 0 },
+          Offset = new int[3, 6] {
+            {  0, -1, -2,  2,  1,  0 },
+            {  0,  0,  0,  0,  0,  0 },
+            {  0,  0,  0,  0,  0,  0 },
           },
-          IsImmutable = new bool[7, 6] {
-            { true, false, false, false, false, true },
-            { true, false, false, false, false, true },
-            { true, false, false, false, false, true },
-            { true, true, true, true, true, true },
-            { true, true, true, true, true, true },
-            { true, true, true, true, true, true },
-            { true, false, false, false, false, true },
+          IsImmutable = new bool[3, 6] {
+            {  true,  true,  true,  true,  true,  true },
+            {  true,  true,  true,  true,  true,  true },
+            {  true,  true,  true,  true,  true,  true },
           },
-          IsCliffEdge = new bool[7, 6] {
+          IsCliffEdge = new bool[3, 6] {
             { false, false, false, false, false, false },
-            { false, false, false, false, false, false },
-            { false, false, false, false, false, false },
-            { false, false, false, false, false, false },
-            { true, true, true, true, true, false },
-            { true, true, false, false, false, false },
-            { true, false, false, false, false, false },
+            { false, false,  true, false, false, false },
+            { false, false,  true, false, false, false },
           },
         },
         Body = new Component {
           Mask = new Component.M[1, 6] {
-            { Component.M.MASK_SOURCE | Component.M.MASK_ROOT, Component.M.MASK_EITHER, Component.M.MASK_EITHER, Component.M.MASK_TARGET, Component.M.MASK_TARGET, Component.M.MASK_TARGET },
+            { Component.M.MASK_SOURCE, Component.M.MASK_SOURCE, Component.M.MASK_SOURCE | Component.M.MASK_ROOT, Component.M.MASK_TARGET, Component.M.MASK_TARGET, Component.M.MASK_TARGET },
           },
           Terrace = new Component.M[1, 6] {
-
-            { Component.M.MASK_SOURCE, Component.M.MASK_SOURCE, Component.M.MASK_SOURCE, Component.M.MASK_TARGET, Component.M.MASK_TARGET, Component.M.MASK_TARGET },
+            { Component.M.MASK_SOURCE, Component.M.MASK_SOURCE, Component.M.MASK_SOURCE,                         Component.M.MASK_TARGET, Component.M.MASK_TARGET, Component.M.MASK_TARGET },
           },
           Offset = new int[1, 6] {
-            { 0, -1, -2, 2, 1, 0 },
+            {  0, -1, -2,  2,  1,  0 },
           },
           IsImmutable = new bool[1, 6] {
-            { true, false, false, false, false, true },
+            { false, false, false, false, false, false },
           },
           IsCliffEdge = new bool[1, 6] {
-            { false, false, false, false, false, false }
+            { false, false, false, false, false, false },
           },
         },
         Tail = new Component {
-          Mask = new Component.M[7, 6] {
-            // invert_y = True
-            { Component.M.MASK_SOURCE, Component.M.MASK_TARGET, Component.M.MASK_TARGET, Component.M.MASK_TARGET, Component.M.MASK_TARGET, Component.M.MASK_TARGET },
-            { Component.M.MASK_SOURCE, Component.M.MASK_TARGET, Component.M.MASK_TARGET, Component.M.MASK_TARGET, Component.M.MASK_TARGET, Component.M.MASK_TARGET },
-            { Component.M.MASK_SOURCE | Component.M.MASK_ROOT, Component.M.MASK_TARGET, Component.M.MASK_TARGET, Component.M.MASK_TARGET, Component.M.MASK_TARGET, Component.M.MASK_TARGET },
-            { Component.M.MASK_SOURCE, Component.M.MASK_EITHER, Component.M.MASK_EITHER, Component.M.MASK_TARGET, Component.M.MASK_TARGET, Component.M.MASK_TARGET },
-            { Component.M.MASK_SOURCE, Component.M.MASK_EITHER, Component.M.MASK_EITHER, Component.M.MASK_TARGET, Component.M.MASK_TARGET, Component.M.MASK_TARGET },
-            { Component.M.MASK_SOURCE, Component.M.MASK_EITHER, Component.M.MASK_EITHER, Component.M.MASK_TARGET, Component.M.MASK_TARGET, Component.M.MASK_TARGET },
-            { Component.M.MASK_SOURCE, Component.M.MASK_EITHER, Component.M.MASK_EITHER, Component.M.MASK_TARGET, Component.M.MASK_TARGET, Component.M.MASK_TARGET },
+          Mask = new Component.M[3, 6] {
+            { Component.M.MASK_SOURCE, Component.M.MASK_SOURCE, Component.M.MASK_SOURCE,                         Component.M.MASK_TARGET, Component.M.MASK_TARGET, Component.M.MASK_TARGET },
+            { Component.M.MASK_SOURCE, Component.M.MASK_SOURCE, Component.M.MASK_SOURCE,                         Component.M.MASK_TARGET, Component.M.MASK_TARGET, Component.M.MASK_TARGET },
+            { Component.M.MASK_SOURCE, Component.M.MASK_SOURCE, Component.M.MASK_SOURCE | Component.M.MASK_ROOT, Component.M.MASK_TARGET, Component.M.MASK_TARGET, Component.M.MASK_TARGET },
           },
-          Terrace = new Component.M[7, 6] {
-            { Component.M.MASK_SOURCE, Component.M.MASK_TARGET, Component.M.MASK_TARGET, Component.M.MASK_TARGET, Component.M.MASK_TARGET, Component.M.MASK_TARGET },
-            { Component.M.MASK_SOURCE, Component.M.MASK_TARGET, Component.M.MASK_TARGET, Component.M.MASK_TARGET, Component.M.MASK_TARGET, Component.M.MASK_TARGET },
-            { Component.M.MASK_SOURCE, Component.M.MASK_SOURCE, Component.M.MASK_SOURCE, Component.M.MASK_TARGET, Component.M.MASK_TARGET, Component.M.MASK_TARGET },
-            { Component.M.MASK_SOURCE, Component.M.MASK_SOURCE, Component.M.MASK_SOURCE, Component.M.MASK_TARGET, Component.M.MASK_TARGET, Component.M.MASK_TARGET },
-            { Component.M.MASK_SOURCE, Component.M.MASK_SOURCE, Component.M.MASK_SOURCE, Component.M.MASK_TARGET, Component.M.MASK_TARGET, Component.M.MASK_TARGET },
-            { Component.M.MASK_SOURCE, Component.M.MASK_SOURCE, Component.M.MASK_SOURCE, Component.M.MASK_TARGET, Component.M.MASK_TARGET, Component.M.MASK_TARGET },
-            { Component.M.MASK_SOURCE, Component.M.MASK_SOURCE, Component.M.MASK_SOURCE, Component.M.MASK_TARGET, Component.M.MASK_TARGET, Component.M.MASK_TARGET },
+          Terrace = new Component.M[3, 6] {
+            { Component.M.MASK_SOURCE, Component.M.MASK_SOURCE, Component.M.MASK_SOURCE,                         Component.M.MASK_TARGET, Component.M.MASK_TARGET, Component.M.MASK_TARGET },
+            { Component.M.MASK_SOURCE, Component.M.MASK_SOURCE, Component.M.MASK_SOURCE,                         Component.M.MASK_TARGET, Component.M.MASK_TARGET, Component.M.MASK_TARGET },
+            { Component.M.MASK_SOURCE, Component.M.MASK_SOURCE, Component.M.MASK_SOURCE,                         Component.M.MASK_TARGET, Component.M.MASK_TARGET, Component.M.MASK_TARGET },
           },
-          Offset = new int[7, 6] {
-            { 0, 0, 0, 0, 0, 0 },
-            { 0, 0, 0, 0, 0, 0 },
-            { 0, -1, -2, 2, 1, 0 },
-            { 0, -1, -2, 2, 1, 0 },
-            { 0, -1, -2, 2, 1, 0 },
-            { 0, -1, -2, 2, 1, 0 },
-            { 0, -1, -2, 2, 1, 0 },
+          Offset = new int[3, 6] {
+            {  0,  0,  0,  0,  0,  0 },
+            {  0,  0,  0,  0,  0,  0 },
+            {  0, -1, -2,  2,  1,  0 },
           },
-          IsImmutable = new bool[7, 6] {
-            { true, false, false, false, false, true },
-            { true, true, true, true, true, true },
-            { true, true, true, true, true, true },
-            { true, true, true, true, true, true },
-            { true, false, false, false, false, true },
-            { true, false, false, false, false, true },
-            { true, false, false, false, false, true },
+          IsImmutable = new bool[3, 6] {
+            {  true,  true,  true,  true,  true,  true },
+            {  true,  true,  true,  true,  true,  true },
+            {  true,  true,  true,  true,  true,  true },
           },
-          IsCliffEdge = new bool[7, 6] {
-            { true, false, false, false, false, false },
-            { true, true, false, false, false, false },
-            { true, true, true, true, true, false },
-            { false, false, false, false, false, false },
-            { false, false, false, false, false, false },
-            { false, false, false, false, false, false },
+          IsCliffEdge = new bool[3, 6] {
+            { false, false,  true, false, false, false },
+            { false, false,  true, false, false, false },
             { false, false, false, false, false, false },
           },
         },
     }
   ];
 
-  public static (Model.ContourInfo, List<Model.TerrainInfo>) Diff(Model.Terrain terrain, Model.ContourInfo c)
+  public static (Model.ContourInfo, List<Model.TerrainInfo>) Diff(
+    Model.Terrain terrain,
+    Model.ContourInfo c, bool invert_y = false)
   {
     Godot.GD.Print("DEBUG(Ramp.cs): Diff c = [",
       String.Join(
@@ -339,15 +322,18 @@ public static class Registry
         c.Segment.Select(
           p => String.Format("({0}, {1})", p.X, p.Y))),
       "]");
-    return Registry.templates.First(x => x.Face == c.Face).Diff(terrain, c);
+    return Registry.templates.First(x => x.Face == c.Face).Diff(terrain, c, invert_y);
   }
 
-  public static List<Face> Match(Model.Terrain terrain, Model.TerrainInfo ti)
+  public static List<Face> Match(
+    Model.Terrain terrain,
+    Model.TerrainInfo ti,
+    bool invert_y = false)
   {
     List<Face> valid = new();
     foreach (Ramp t in Registry.templates)
     {
-      if (t.Match(terrain, ti))
+      if (t.Match(terrain, ti, invert_y))
       {
         valid.Add(t.Face);
       }
