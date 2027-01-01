@@ -15,6 +15,8 @@ config/features=PackedStringArray("4.8", "C#", "Forward Plus")
 
 [display]
 
+window/size/viewport_width=2272
+window/size/viewport_height=1280
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
 window/stretch/scale_mode="integer"

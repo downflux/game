@@ -12,7 +12,7 @@ public enum Features
 	FEATURE_NONE = 0,
 	FEATURE_TERRACE_SMOOTHING = 1 << 1,
 	FEATURE_TERRACE_OFFSET = 1 << 2,
-	FEATURE_TERRACE_HEAL_OFFSET = 1 << 3,
+	FEATURE_TERRACE_SMOOTH_OFFSET = 1 << 3,
 	FEATURE_TERRACE_OCEAN = 1 << 4,
 	FEATURE_GENERATE_RAMP = 1 << 5,
 	FEATURE_X_DEBUG = 1 << 6,
@@ -75,7 +75,7 @@ public struct Config
 	public Features Features =
 		Features.FEATURE_TERRACE_SMOOTHING |
 		Features.FEATURE_TERRACE_OFFSET |
-		Features.FEATURE_TERRACE_HEAL_OFFSET |
+		Features.FEATURE_TERRACE_SMOOTH_OFFSET |
 		Features.FEATURE_TERRACE_OCEAN |
 		Features.FEATURE_GENERATE_RAMP;
 
@@ -490,21 +490,21 @@ public class Terrain
 				});
 		}
 
-		if (c.Features.HasFlag(Features.FEATURE_TERRACE_HEAL_OFFSET))
+		if (c.Features.HasFlag(Features.FEATURE_TERRACE_SMOOTH_OFFSET))
 		{
-			this.HealOffset(m, c);
+			this.SmoothOffset(m, c);
 		}
 	}
 
 	/// <summary>
-	/// HealOffset will blend offsets such that no adjacent cells have more than
+	/// SmoothOffset will blend offsets such that no adjacent cells have more than
 	/// a total elevation offset of one.
 	/// 
 	/// Terraces are modeled as having five elevation levels in the closed
 	/// interval [-2, 2]. Terrace levels may change during this process to ensure
 	/// a smooth transition.
 	/// </summary>
-	private void HealOffset(Model.Map m, Config c)
+	private void SmoothOffset(Model.Map m, Config c)
 	{
 		// Because the filter smooths out cells iteratively, we need to run this
 		// operation until the output is stable.
