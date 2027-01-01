@@ -191,7 +191,7 @@ public class Terrain
 		foreach (Model.TerrainInfo ti in Model.Terrain.ForEach(
 						m.Terrain()))
 		{
-			terraces[ti.Position.X, ti.Position.Y] = (int)ti.Terrace!.Value;
+			terraces[ti.Position.X, ti.Position.Y] = (int)ti.Terrace;
 		}
 
 		bool[,] closed = new bool[m.Terrain().D.X, m.Terrain().D.Y];
@@ -345,7 +345,7 @@ public class Terrain
 				foreach (Model.TerrainInfo n in Model.Terrain.ForEachNeighbor(m.Terrain(), ti.Position))
 				{
 					int d = ti.Position.DistanceSquaredTo(n.Position) == 1 ? 2 : 1;
-					weights[(int)n.Terrace!.Value] += d;
+					weights[(int)n.Terrace] += d;
 				}
 
 				Model.TerrainInfo.TerraceLevel plurality_terrace = TerrainInfo.TerraceLevel.TERRACE_LEVEL_SEA;
@@ -362,7 +362,7 @@ public class Terrain
 
 				if (
 					!ti.Flags.HasFlag(TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED) &&
-					weights[(int)ti.Terrace!.Value] < weights[(int)plurality_terrace])
+					weights[(int)ti.Terrace] < weights[(int)plurality_terrace])
 				{
 					// Modify neighbors in-place; modifying in batches can cause
 					// oscillatory behavior.
@@ -506,7 +506,9 @@ public class Terrain
 				ti.Position,
 				ti with
 				{
-					Offset = Math.Clamp((ti.Offset == null ? 0 : ti.Offset.Value) + offset, -c.KTerrainMaxTerraceVariation, c.KTerrainMaxTerraceVariation),
+					// Take into account any offsets already added, e.g. during ramp
+					// generation.
+					Offset = Math.Clamp(ti.Offset + offset, -c.KTerrainMaxTerraceVariation, c.KTerrainMaxTerraceVariation),
 				});
 		}
 
@@ -533,7 +535,7 @@ public class Terrain
 		int[,] heights = new int[m.Terrain().D.X, m.Terrain().D.Y];
 		foreach (Model.TerrainInfo ti in Model.Terrain.ForEach(m.Terrain()))
 		{
-			heights[ti.Position.X, ti.Position.Y] = (int)ti.Terrace!.Value * c.KTerrainTerraceElevation + (int)ti.Offset!.Value + c.KTerrainMaxTerraceVariation;
+			heights[ti.Position.X, ti.Position.Y] = (int)ti.Terrace * c.KTerrainTerraceElevation + (int)ti.Offset + c.KTerrainMaxTerraceVariation;
 		}
 
 		do

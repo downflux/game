@@ -92,7 +92,7 @@ public struct TerrainInfo
 	/// used to distinguish between "cliff" faces. A value of 0 represents a
 	/// body of water. Valid values are within the interval [0, inf).
 	/// </summary>
-	public TerraceLevel? Terrace { get; internal set; }
+	public TerraceLevel Terrace { get; internal set; }
 
 	/// <summary>
 	/// CliffDistance is the Chebyshev distance to the nearest cliff of the same
@@ -118,7 +118,7 @@ public struct TerrainInfo
 	/// <summary>
 	/// Offset is the height of the cell relative to its terrace.
 	/// </summary>
-	public int? Offset { get; internal set; } = 0;
+	public int Offset { get; internal set; }
 
 	/// <summary>
 	/// We will treat position as the same rendered order, i.e. positive y values
