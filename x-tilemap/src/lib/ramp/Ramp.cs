@@ -105,7 +105,9 @@ public record Ramp
       terrain.Get(c.Segment[head.Value]),
       invert_y))
     {
-      if (!diff.ContainsKey(ti.Position) || !diff[ti.Position].IsImmutable)
+      if (
+        !diff.ContainsKey(ti.Position) ||
+        !diff[ti.Position].Flags.HasFlag(Model.TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED))
       {
         diff[ti.Position] = ti;
       }
@@ -118,7 +120,9 @@ public record Ramp
         terrain.Get(c.Segment[i]),
         invert_y))
       {
-        if (!diff.ContainsKey(ti.Position) || !diff[ti.Position].IsImmutable)
+        if (
+          !diff.ContainsKey(ti.Position) ||
+          !diff[ti.Position].Flags.HasFlag(Model.TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED))
         {
           diff[ti.Position] = ti;
         }
@@ -130,15 +134,51 @@ public record Ramp
       terrain.Get(c.Segment[tail.Value]),
       invert_y))
     {
-      if (!diff.ContainsKey(ti.Position) || !diff[ti.Position].IsImmutable)
+      if (
+        !diff.ContainsKey(ti.Position) ||
+        !diff[ti.Position].Flags.HasFlag(Model.TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED))
       {
         diff[ti.Position] = ti;
       }
     }
 
+    List<Vector2I> segment = c.Segment.Slice(
+      head.Value,
+      tail.Value - head.Value + 1);
+
+    diff[segment[0]] = diff[segment[0]] with
+    {
+      Ramp = new()
+      {
+        Face = this.Face,
+        Component = RampComponent.COMPONENT_HEAD,
+      },
+    };
+
+    for (int i = 1; i < segment.Count - 1; i++)
+    {
+      diff[segment[i]] = diff[segment[i]] with
+      {
+        Ramp = new()
+        {
+          Face = this.Face,
+          Component = RampComponent.COMPONENT_BODY,
+        },
+      };
+    }
+
+    diff[segment[^1]] = diff[segment[^1]] with
+    {
+      Ramp = new()
+      {
+        Face = this.Face,
+        Component = RampComponent.COMPONENT_TAIL,
+      },
+    };
+
     return (c with
     {
-      Segment = c.Segment.Slice(head.Value, tail.Value - head.Value + 1),
+      Segment = segment,
     }, diff.Values.ToList());
   }
 
@@ -189,8 +229,7 @@ public record Component
   internal M[,] Mask = new M[0, 0];
   internal M[,] Terrace = new M[0, 0];
   internal int[,] Offset = new int[0, 0];
-  internal bool[,] IsImmutable = new bool[0, 0];
-  internal bool[,] IsCliffEdge = new bool[0, 0];
+  internal Model.TerrainInfo.Flag[,] Flags = new Model.TerrainInfo.Flag[0, 0];
 
   public List<Model.TerrainInfo> Diff(
     Model.Terrain terrain,
@@ -214,9 +253,12 @@ public record Component
         {
           Terrace = this.Terrace[i, j].HasFlag(Component.M.MASK_SOURCE) ? ti.Terrace : ti.Terrace - 1,
           Offset = this.Offset[i, j],
-          IsImmutable = n.IsImmutable || this.IsImmutable[i, j],
-          IsRamp = true,
-          IsCliffEdge = this.IsCliffEdge[i, j],
+          // Overwrite the cliff edge flag.
+          Flags =
+           (n.Flags & ~Model.TerrainInfo.Flag.FLAG_IS_CLIFF_EDGE) |
+           (this.Flags[i, j] & (
+            Model.TerrainInfo.Flag.FLAG_IS_CLIFF_EDGE |
+            Model.TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED)),
         });
       }
     }
@@ -244,14 +286,19 @@ public record Component
         Godot.Vector2I offset = new Godot.Vector2I(i, j) - this.Root;
         Godot.Vector2I p = ti.Position + offset;
 
+        // Match only if the cell is not part of a ramp already.
+        if (terrain.Get(p).Flags.HasFlag(Model.TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED))
+        {
+          return false;
+        }
+
         Component.M a = this.Mask[i, j];
 
-        // Match only if the cell is not part of a ramp already.
-        if (a.HasFlag(Component.M.MASK_SOURCE) && ti.Terrace == terrain.Get(p).Terrace && !terrain.Get(p).IsRamp)
+        if (a.HasFlag(Component.M.MASK_SOURCE) && ti.Terrace == terrain.Get(p).Terrace)
         {
           continue;
         }
-        if (a.HasFlag(Component.M.MASK_TARGET) && ti.Terrace == terrain.Get(p).Terrace + 1 && !terrain.Get(p).IsRamp)
+        if (a.HasFlag(Component.M.MASK_TARGET) && ti.Terrace == terrain.Get(p).Terrace + 1)
         {
           continue;
         }
@@ -286,15 +333,10 @@ public static class Registry
             {  0,  0,  0,  0,  0,  0 },
             {  0,  0,  0,  0,  0,  0 },
           },
-          IsImmutable = new bool[3, 6] {
-            {  true,  true,  true,  true,  true,  true },
-            {  true,  true,  true,  true,  true,  true },
-            {  true,  true,  true,  true,  true,  true },
-          },
-          IsCliffEdge = new bool[3, 6] {
-            { false, false, false, false, false, false },
-            { false, false,  true, false, false, false },
-            { false, false,  true, false, false, false },
+          Flags = new Model.TerrainInfo.Flag[3, 6] {
+            { Model.TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED, Model.TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED, Model.TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED,                                             Model.TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED,                                             Model.TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED, Model.TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED },
+            { Model.TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED, Model.TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED, Model.TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED | Model.TerrainInfo.Flag.FLAG_IS_CLIFF_EDGE, Model.TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED | Model.TerrainInfo.Flag.FLAG_IS_CLIFF_EDGE, Model.TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED, Model.TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED },
+            { Model.TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED, Model.TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED, Model.TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED | Model.TerrainInfo.Flag.FLAG_IS_CLIFF_EDGE, Model.TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED | Model.TerrainInfo.Flag.FLAG_IS_CLIFF_EDGE, Model.TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED, Model.TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED },
           },
         },
         new Component {
@@ -308,11 +350,8 @@ public static class Registry
           Offset = new int[1, 6] {
             {  0, -1, -2,  2,  1,  0 },
           },
-          IsImmutable = new bool[1, 6] {
-            { false, false, false, false, false, false },
-          },
-          IsCliffEdge = new bool[1, 6] {
-            { false, false, false, false, false, false },
+          Flags = new Model.TerrainInfo.Flag[1, 6] {
+            { Model.TerrainInfo.Flag.FLAG_NONE, Model.TerrainInfo.Flag.FLAG_NONE, Model.TerrainInfo.Flag.FLAG_NONE, Model.TerrainInfo.Flag.FLAG_NONE, Model.TerrainInfo.Flag.FLAG_NONE, Model.TerrainInfo.Flag.FLAG_NONE },
           },
         },
         new Component {
@@ -332,15 +371,10 @@ public static class Registry
             {  0,  0,  0,  0,  0,  0 },
             {  0, -1, -2,  2,  1,  0 },
           },
-          IsImmutable = new bool[3, 6] {
-            {  true,  true,  true,  true,  true,  true },
-            {  true,  true,  true,  true,  true,  true },
-            {  true,  true,  true,  true,  true,  true },
-          },
-          IsCliffEdge = new bool[3, 6] {
-            { false, false,  true, false, false, false },
-            { false, false,  true, false, false, false },
-            { false, false, false, false, false, false },
+          Flags = new Model.TerrainInfo.Flag[3, 6] {
+            { Model.TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED, Model.TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED, Model.TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED | Model.TerrainInfo.Flag.FLAG_IS_CLIFF_EDGE, Model.TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED | Model.TerrainInfo.Flag.FLAG_IS_CLIFF_EDGE, Model.TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED, Model.TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED },
+            { Model.TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED, Model.TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED, Model.TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED | Model.TerrainInfo.Flag.FLAG_IS_CLIFF_EDGE, Model.TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED | Model.TerrainInfo.Flag.FLAG_IS_CLIFF_EDGE, Model.TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED, Model.TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED },
+            { Model.TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED, Model.TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED, Model.TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED,                                             Model.TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED,                                             Model.TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED, Model.TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED },
           },
         },
       ],

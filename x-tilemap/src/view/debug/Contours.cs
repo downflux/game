@@ -10,22 +10,18 @@ public partial class Contours : TileMapLayer
 	{
 		this.Clear();
 
-		foreach (Model.ContourInfo c in Model.Contours.ForEach(m.Terrain().Contours()))
+		foreach (Model.TerrainInfo ti in Model.Terrain.ForEach(m.Terrain()).Where(x => x.Ramp.Face != Lib.Ramp.Face.FACE_NONE))
 		{
-			for (int j = 0; j < c.Segment.Count; j++)
+			Vector2I atlas = new Vector2I(0, 0);
+			if (ti.Ramp.Component == Lib.Ramp.RampComponent.COMPONENT_HEAD)
 			{
-				Vector2I p = c.Segment[j];
-				Vector2I atlas = new Vector2I(0, 0);
-				if (j == 0)
-				{
-					atlas = new Vector2I(1, 0);
-				}
-				else if (j == c.Segment.Count - 1)
-				{
-					atlas = new Vector2I(2, 0);
-				}
-				this.SetCell(p, 0, atlas);
+				atlas = new Vector2I(1, 0);
 			}
+			if (ti.Ramp.Component == Lib.Ramp.RampComponent.COMPONENT_TAIL)
+			{
+				atlas = new Vector2I(2, 0);
+			}
+			this.SetCell(ti.Position, 0, atlas);
 		}
 	}
 }

@@ -36,9 +36,29 @@ public struct TerrainInfo
 	public enum Flag
 	{
 		FLAG_NONE = 0,
-		FLAG_IS_CLIFF_EDGE = 1 << 1,  // For setting cliff distance.
-		FLAG_IS_HEIGHT_LOCKED = 1 << 2,  // Cannot further edit the terrace level or offset.
-		FLAG_IS_PATHING_BLOCKED = 1 << 3,  // For pathfinding.
+
+		/// <summary>
+		/// A cell is considered on the edge of a cliff if it is orthonally adjacent
+		/// to a terrace of a different level.
+		/// 
+		///   0 1
+		/// 
+		/// Here, both cells are considered cliff edges.
+		/// </summary>
+		FLAG_IS_CLIFF_EDGE = 1 << 1,
+
+		/// <summary>
+		/// A cell flagged as height-locked can no longer have its cell terrace or
+		/// offset mutated, including for the generation of new ramps.
+		/// </summary>
+		FLAG_IS_HEIGHT_LOCKED = 1 << 2,
+
+		/// <summary>
+		/// Cells flagged as path-locked cannot be used by units for pathfinding.
+		/// 
+		/// TODO(minkezhang): Break into water, ground, or air navigation.
+		/// </summary>
+		FLAG_IS_PATH_LOCKED = 1 << 3,  // For pathfinding.
 	}
 
 	/// <summary>
@@ -55,19 +75,9 @@ public struct TerrainInfo
 		TERRACE_LEVEL_MOUNTAIN,
 	}
 
-	public bool IsCliffEdge { get; internal set; }
-
-	/// <summary>
-	/// If set to true, this cell's terrace and offset must not be changed.
-	/// </summary>
-	public bool IsImmutable { get; internal set; }
-
-	/// <summary>
-	/// If set to true, this cell is currently part of a ramp already.
-	/// </summary>
-	public bool IsRamp { get; internal set; }  // TODO(minkezhang): Delete.
-
 	public RampInfo Ramp { get; internal set; } = new();
+
+	public Flag Flags { get; internal set; }
 
 	/// <summary>
 	/// Terrace is the coarse-grain elevation level of a cell. Generally, this is

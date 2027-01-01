@@ -173,7 +173,9 @@ public class Terrain
 			{
 				if (ti.Terrace != n.Terrace)
 				{
-					m.Terrain().Set(ti.Position, ti with { IsCliffEdge = true });
+					m.Terrain().Set(
+						ti.Position,
+						ti with { Flags = ti.Flags | TerrainInfo.Flag.FLAG_IS_CLIFF_EDGE });
 					break;
 				}
 			}
@@ -222,8 +224,14 @@ public class Terrain
 
 			foreach (Model.TerrainInfo ti in Model.Terrain.ForEach(
 				m.Terrain()).Where(
-					x => x.IsCliffEdge && x.Terrace == source && (
-						!closed[x.Position.X, x.Position.Y])))
+					x =>
+						// Filter out already-generated ramps.
+						!x.Flags.HasFlag(Model.TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED) &&
+						x.Flags.HasFlag(Model.TerrainInfo.Flag.FLAG_IS_CLIFF_EDGE) &&
+						x.Terrace == source &&
+						// Filter out otherwise visited cells, e.g. transitional cells
+						// and ramp bodies.
+						!closed[x.Position.X, x.Position.Y]))
 			{
 				mask[ti.Position.X, ti.Position.Y] = Lib.Ramp.Registry.Match(
 					m.Terrain(),
@@ -345,7 +353,9 @@ public class Terrain
 					}
 				}
 
-				if (weights[(int)ti.Terrace!.Value] < weights[(int)plurality_terrace] && !ti.IsImmutable)
+				if (
+					!ti.Flags.HasFlag(TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED) &&
+					weights[(int)ti.Terrace!.Value] < weights[(int)plurality_terrace])
 				{
 					// Modify neighbors in-place; modifying in batches can cause
 					// oscillatory behavior.
@@ -367,7 +377,8 @@ public class Terrain
 			Generator.Terrain.k_elevation_bias_weight,
 			Math.Abs(elevation_bias));
 
-		foreach (Model.TerrainInfo ti in Model.Terrain.ForEach(m.Terrain()))
+		foreach (Model.TerrainInfo ti in Model.Terrain.ForEach(m.Terrain()).Where(
+			x => !x.Flags.HasFlag(Model.TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED)))
 		{
 			float tn = this.terrace_noise.GetNoise2D(ti.Position.X, ti.Position.Y);
 			float normalized_tn = Godot.Mathf.InverseLerp(-1, 1, tn);
@@ -409,7 +420,8 @@ public class Terrain
 			Generator.Terrain.k_ocean_bias_weight,
 			Math.Abs(ocean_bias));
 
-		foreach (Model.TerrainInfo ti in Model.Terrain.ForEach(m.Terrain()))
+		foreach (Model.TerrainInfo ti in Model.Terrain.ForEach(m.Terrain()).Where(
+			x => !x.Flags.HasFlag(Model.TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED)))
 		{
 			float on = this.ocean_noise.GetNoise2D(ti.Position.X, ti.Position.Y);
 			float normalized_on = Godot.Mathf.InverseLerp(-1, 1, on);
@@ -430,7 +442,9 @@ public class Terrain
 
 			// Emulate "flooding" the lowest tier with water. This means that there
 			// may be multi-terrace jumps in the elevation between SEA and PLATEAU.
-			if (terrace == TerrainInfo.TerraceLevel.TERRACE_LEVEL_SEA && ti.Terrace == TerrainInfo.TerraceLevel.TERRACE_LEVEL_GROUND)
+			if (
+				terrace == TerrainInfo.TerraceLevel.TERRACE_LEVEL_SEA &&
+				ti.Terrace == TerrainInfo.TerraceLevel.TERRACE_LEVEL_GROUND)
 			{
 				m.Terrain().Set(ti.Position, ti with { Terrace = terrace });
 			}
@@ -447,12 +461,12 @@ public class Terrain
 	/// TODO(minkezhang): Implement height blending in this function to ensure
 	/// all cells have a non-null offset value.
 	/// </summary>
-	/// <param name="m"></param>
 	private void SetOffset(Model.Map m, Config c)
 	{
 		// Set initial height levels based if the cells are not too close to cliff
 		// edge.
-		foreach (Model.TerrainInfo ti in Model.Terrain.ForEach(m.Terrain()))
+		foreach (Model.TerrainInfo ti in Model.Terrain.ForEach(m.Terrain()).Where(
+			x => !x.Flags.HasFlag(Model.TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED)))
 		{
 			float hn = this.offset_noise.GetNoise2D(ti.Position.X, ti.Position.Y);
 			int offset = (int)Godot.Mathf.Clamp(
@@ -467,20 +481,7 @@ public class Terrain
 				2 * c.TerrainMaxTerraceVariation
 			) - c.TerrainMaxTerraceVariation;
 
-			int? h = null;
-
-			// Only directly set the elevation if the variance is able to be blended
-			// back into the cliff edge.
-			// 
-			// If there is a map with a single terrace, there are no cliffs, and all
-			// CliffDistance values will remain nil. We want to handle this corner
-			// case explicitly.
-			if (ti.CliffDistance == null || ti.CliffDistance.Value > Math.Abs(offset))
-			{
-				h = offset;
-			}
-
-			m.Terrain().Set(ti.Position, ti with { Offset = h });
+			m.Terrain().Set(ti.Position, ti with { Offset = offset });
 		}
 	}
 
@@ -507,7 +508,7 @@ public class Terrain
 		// boundary of three terraces (e.g. ground, sea, and plateau).
 		foreach (Model.TerrainInfo ti in Model.Terrain.ForEach(m.Terrain()))
 		{
-			if (ti.IsCliffEdge)
+			if (ti.Flags.HasFlag(Model.TerrainInfo.Flag.FLAG_IS_CLIFF_EDGE))
 			{
 				open.Enqueue(ti.Position);
 				m.Terrain().Set(ti.Position, ti with { CliffDistance = 0 });
