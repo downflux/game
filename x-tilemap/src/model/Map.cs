@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using DF.X.TileMap.Tests.Lib.Ramp;
 
 namespace DF.X.TileMap.Model;
 
@@ -21,12 +20,27 @@ public static class TerraceLevelExtension
 	}
 }
 
+public record RampInfo
+{
+	public Lib.Ramp.Face Face;
+	public Lib.Ramp.RampComponent Component;
+}
+
 /// <summary>
 /// TerrainInfo represents the terrain data at each cell of a game map. DownFlux
 /// will assume this data is immutable after being set.
 /// </summary>
 public struct TerrainInfo
 {
+	[Flags]
+	public enum Flag
+	{
+		FLAG_NONE = 0,
+		FLAG_IS_CLIFF_EDGE = 1 << 1,  // For setting cliff distance.
+		FLAG_IS_HEIGHT_LOCKED = 1 << 2,  // Cannot further edit the terrace level or offset.
+		FLAG_IS_PATHING_BLOCKED = 1 << 3,  // For pathfinding.
+	}
+
 	/// <summary>
 	/// TerraceLevel is a course-grain elevation marker for the map. The name
 	/// is suggestive of the method by which it is created (i.e. terracing
@@ -51,7 +65,9 @@ public struct TerrainInfo
 	/// <summary>
 	/// If set to true, this cell is currently part of a ramp already.
 	/// </summary>
-	public bool IsRamp { get; internal set; }
+	public bool IsRamp { get; internal set; }  // TODO(minkezhang): Delete.
+
+	public RampInfo Ramp { get; internal set; } = new();
 
 	/// <summary>
 	/// Terrace is the coarse-grain elevation level of a cell. Generally, this is
@@ -59,6 +75,7 @@ public struct TerrainInfo
 	/// body of water. Valid values are within the interval [0, inf).
 	/// </summary>
 	public TerraceLevel? Terrace { get; internal set; }
+
 	/// <summary>
 	/// CliffDistance is the Chebyshev distance to the nearest cliff of the same
 	/// terrace level.
@@ -98,6 +115,8 @@ public struct TerrainInfo
 /// A contour is a sequence of cells within a map. This contour will face the
 /// target of the two terrace levels, indicating how ramp structures will be
 /// oriented. A cliff ramp must be entirely contained within a single contour.
+/// 
+/// TODO(minkezhang): This should be ephemeral and not stored.
 /// </summary>
 public record ContourInfo
 {
@@ -107,6 +126,9 @@ public record ContourInfo
 	public List<Godot.Vector2I> Segment = new();
 }
 
+/// <summary>
+/// TODO(minkezhang): This should be ephemeral and not stored.
+/// </summary>
 public class Contours
 {
 	private List<ContourInfo> contours = new();

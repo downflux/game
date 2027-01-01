@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
+using System.Dynamic;
 using System.Linq;
 using Godot;
 
@@ -14,12 +15,39 @@ public enum Face
   FACE_SOUTH = 1 << 3,
 }
 
+public enum RampComponent
+{
+  COMPONENT_NONE,
+  COMPONENT_HEAD,
+  COMPONENT_BODY,
+  COMPONENT_TAIL,
+}
+
 public record Ramp
 {
   public Face Face;
-  public Component Head = new();
-  public Component Body = new();
-  public Component Tail = new();
+  internal List<Component> components = [];
+  public Component Head
+  {
+    get
+    {
+      return components.First(x => x.RampComponent == RampComponent.COMPONENT_HEAD);
+    }
+  }
+  public Component Body
+  {
+    get
+    {
+      return components.First(x => x.RampComponent == RampComponent.COMPONENT_BODY);
+    }
+  }
+  public Component Tail
+  {
+    get
+    {
+      return components.First(x => x.RampComponent == RampComponent.COMPONENT_TAIL);
+    }
+  }
 
   public (Model.ContourInfo, List<Model.TerrainInfo>) Diff(
     Model.Terrain terrain,
@@ -156,6 +184,8 @@ public record Component
     }
   }
 
+  internal RampComponent RampComponent;
+
   internal M[,] Mask = new M[0, 0];
   internal M[,] Terrace = new M[0, 0];
   internal int[,] Offset = new int[0, 0];
@@ -238,7 +268,9 @@ public static class Registry
   internal static readonly List<Ramp> templates = [
     new Ramp() {
       Face = Face.FACE_SOUTH,
-        Head = new Component {
+      components = [
+        new Component {
+          RampComponent = RampComponent.COMPONENT_HEAD,
           Mask = new Component.M[3, 6] {
             { Component.M.MASK_SOURCE, Component.M.MASK_SOURCE, Component.M.MASK_SOURCE | Component.M.MASK_ROOT, Component.M.MASK_TARGET, Component.M.MASK_TARGET, Component.M.MASK_TARGET },
             { Component.M.MASK_SOURCE, Component.M.MASK_SOURCE, Component.M.MASK_SOURCE,                         Component.M.MASK_TARGET, Component.M.MASK_TARGET, Component.M.MASK_TARGET },
@@ -265,7 +297,8 @@ public static class Registry
             { false, false,  true, false, false, false },
           },
         },
-        Body = new Component {
+        new Component {
+          RampComponent = RampComponent.COMPONENT_BODY,
           Mask = new Component.M[1, 6] {
             { Component.M.MASK_SOURCE, Component.M.MASK_SOURCE, Component.M.MASK_SOURCE | Component.M.MASK_ROOT, Component.M.MASK_TARGET, Component.M.MASK_TARGET, Component.M.MASK_TARGET },
           },
@@ -282,7 +315,8 @@ public static class Registry
             { false, false, false, false, false, false },
           },
         },
-        Tail = new Component {
+        new Component {
+          RampComponent = RampComponent.COMPONENT_TAIL,
           Mask = new Component.M[3, 6] {
             { Component.M.MASK_SOURCE, Component.M.MASK_SOURCE, Component.M.MASK_SOURCE,                         Component.M.MASK_TARGET, Component.M.MASK_TARGET, Component.M.MASK_TARGET },
             { Component.M.MASK_SOURCE, Component.M.MASK_SOURCE, Component.M.MASK_SOURCE,                         Component.M.MASK_TARGET, Component.M.MASK_TARGET, Component.M.MASK_TARGET },
@@ -309,6 +343,7 @@ public static class Registry
             { false, false, false, false, false, false },
           },
         },
+      ],
     }
   ];
 
