@@ -27,6 +27,27 @@ public enum Face
   FACE_NORTHWEST,
 }
 
+static class FaceExtension
+{
+  extension(Face face)
+  {
+    /// <summary>
+    /// Rotate will rotate a face one step clockwise.
+    /// </summary>
+    public Face Rotate()
+    {
+      if (face == Face.FACE_NONE)
+      {
+        return face;
+      }
+      else
+      {
+        return face == Face.FACE_NORTHWEST ? Face.FACE_NORTH : face + 1;
+      }
+    }
+  }
+}
+
 /// <summary>
 /// RampComponent defines the logical section of the ramp.
 /// 
@@ -45,11 +66,15 @@ public enum RampComponent
 
 public record Ramp
 {
+  /// <summary>
+  /// Rotate rotates a ramp struct clockwise by <c>pi / 4</c>.
+  /// </summary>
+  /// <returns></returns>
   internal Ramp Rotate()
   {
     return this with
     {
-      Face = ((int)this.Face <= 2 ? this.Face + 8 : this.Face) - 2,
+      Face = this.Face.Rotate().Rotate(),
       components = this.components.Select(x => x.Rotate()).ToList(),
     };
   }
@@ -214,12 +239,12 @@ public record Ramp
   }
 }
 
-public record Component
+internal static class ArrayUtils
 {
   /// <summary>
-  /// rotate rotates a 2D array counterclockwise.
+  /// Rotate will rotate a 2D array counterclockwise.
   /// </summary>
-  private static T[,] rotate<T>(T[,] data)
+  internal static T[,] Rotate<T>(T[,] data)
   {
     int xs = data.GetLength(0);
     int ys = data.GetLength(1);
@@ -236,14 +261,50 @@ public record Component
     return result;
   }
 
+  /// <summary>
+  /// Reflect will flip a 2D array around the y-axis. To flip by the x-axis,
+  /// use <c>ArrayUtils.Rotate(ArrayUtils.Rotate(ArrayUtils.Reflect(data)))</c>.
+  /// </summary>
+  internal static T[,] Reflect<T>(T[,] data)
+  {
+    int xs = data.GetLength(0);
+    int ys = data.GetLength(1);
+
+    T[,] result = new T[xs, ys];
+
+    for (int i = 0; i < xs; i++)
+    {
+      for (int j = 0; j < ys; j++)
+      {
+        result[i, ys - 1 - j] = data[i, j];
+      }
+    }
+
+    return result;
+  }
+}
+
+public record Component
+{
   internal Component Rotate()
   {
     return this with
     {
-      Mask = Component.rotate(this.Mask),
-      Terrace = Component.rotate(this.Terrace),
-      Offset = Component.rotate(this.Offset),
-      Flags = Component.rotate(this.Flags),
+      Mask = ArrayUtils.Rotate(this.Mask),
+      Terrace = ArrayUtils.Rotate(this.Terrace),
+      Offset = ArrayUtils.Rotate(this.Offset),
+      Flags = ArrayUtils.Rotate(this.Flags),
+    };
+  }
+
+  internal Component Reflect()
+  {
+    return this with
+    {
+      Mask = ArrayUtils.Reflect(this.Mask),
+      Terrace = ArrayUtils.Reflect(this.Terrace),
+      Offset = ArrayUtils.Reflect(this.Offset),
+      Flags = ArrayUtils.Reflect(this.Flags),
     };
   }
 
@@ -354,6 +415,11 @@ public record Component
 
         Component.M a = this.Mask[i, j];
 
+        if (a.HasFlag(Component.M.MASK_IGNORE))
+        {
+          continue;
+        }
+
         if (a.HasFlag(Component.M.MASK_SOURCE) && ti.Terrace == terrain.Get(p).Terrace)
         {
           continue;
@@ -372,136 +438,223 @@ public record Component
 
 public static class Registry
 {
+  private static Component component_north_tail = new Component
+  {
+    RampComponent = RampComponent.COMPONENT_TAIL,
+    Mask = new Component.M[4, 6] {
+      { Component.M.MASK_SOURCE, Component.M.MASK_SOURCE, Component.M.MASK_SOURCE,                         Component.M.MASK_TARGET, Component.M.MASK_TARGET, Component.M.MASK_TARGET },
+      { Component.M.MASK_SOURCE, Component.M.MASK_SOURCE, Component.M.MASK_SOURCE | Component.M.MASK_ROOT, Component.M.MASK_TARGET, Component.M.MASK_TARGET, Component.M.MASK_TARGET },
+      { Component.M.MASK_SOURCE, Component.M.MASK_SOURCE, Component.M.MASK_SOURCE,                         Component.M.MASK_TARGET, Component.M.MASK_TARGET, Component.M.MASK_TARGET },
+      { Component.M.MASK_SOURCE, Component.M.MASK_SOURCE, Component.M.MASK_SOURCE,                         Component.M.MASK_TARGET, Component.M.MASK_TARGET, Component.M.MASK_TARGET },
+    },
+    Terrace = new Component.M[4, 6] {
+      { Component.M.MASK_SOURCE, Component.M.MASK_SOURCE, Component.M.MASK_SOURCE,                         Component.M.MASK_TARGET, Component.M.MASK_TARGET, Component.M.MASK_TARGET },
+      { Component.M.MASK_SOURCE, Component.M.MASK_SOURCE, Component.M.MASK_SOURCE,                         Component.M.MASK_TARGET, Component.M.MASK_TARGET, Component.M.MASK_TARGET },
+      { Component.M.MASK_SOURCE, Component.M.MASK_SOURCE, Component.M.MASK_SOURCE,                         Component.M.MASK_TARGET, Component.M.MASK_TARGET, Component.M.MASK_TARGET },
+      { Component.M.MASK_SOURCE, Component.M.MASK_SOURCE, Component.M.MASK_SOURCE,                         Component.M.MASK_TARGET, Component.M.MASK_TARGET, Component.M.MASK_TARGET },
+    },
+    Offset = new int[4, 6] {
+      {  0, -1, -2,  2,  1,  0 },
+      {  0, -1, -2,  2,  1,  0 },
+      {  0,  0,  0,  0,  0,  0 },
+      {  0,  0,  0,  0,  0,  0 },
+    },
+    Flags = new Model.TerrainInfo.Flag[4, 6] {
+      {
+        Model.TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED | Model.TerrainInfo.Flag.FLAG_IS_CLIFF_EDGE_LOCKED,
+        Model.TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED | Model.TerrainInfo.Flag.FLAG_IS_CLIFF_EDGE_LOCKED,
+        Model.TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED | Model.TerrainInfo.Flag.FLAG_IS_CLIFF_EDGE_LOCKED,
+        Model.TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED | Model.TerrainInfo.Flag.FLAG_IS_CLIFF_EDGE_LOCKED,
+        Model.TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED | Model.TerrainInfo.Flag.FLAG_IS_CLIFF_EDGE_LOCKED,
+        Model.TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED | Model.TerrainInfo.Flag.FLAG_IS_CLIFF_EDGE_LOCKED,
+      },
+      {
+        Model.TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED | Model.TerrainInfo.Flag.FLAG_IS_CLIFF_EDGE_LOCKED,
+        Model.TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED | Model.TerrainInfo.Flag.FLAG_IS_CLIFF_EDGE_LOCKED,
+        Model.TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED | Model.TerrainInfo.Flag.FLAG_IS_CLIFF_EDGE_LOCKED,
+        Model.TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED | Model.TerrainInfo.Flag.FLAG_IS_CLIFF_EDGE_LOCKED,
+        Model.TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED | Model.TerrainInfo.Flag.FLAG_IS_CLIFF_EDGE_LOCKED,
+        Model.TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED | Model.TerrainInfo.Flag.FLAG_IS_CLIFF_EDGE_LOCKED,
+      },
+      {
+        Model.TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED,
+        Model.TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED,
+        Model.TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED | Model.TerrainInfo.Flag.FLAG_IS_CLIFF_EDGE,
+        Model.TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED | Model.TerrainInfo.Flag.FLAG_IS_CLIFF_EDGE,
+        Model.TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED,
+        Model.TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED,
+      },
+      {
+        Model.TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED,
+        Model.TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED,
+        Model.TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED | Model.TerrainInfo.Flag.FLAG_IS_CLIFF_EDGE,
+        Model.TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED | Model.TerrainInfo.Flag.FLAG_IS_CLIFF_EDGE,
+        Model.TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED,
+        Model.TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED,
+      },
+    },
+  };
+  private static Component component_northeast_tail = new Component
+  {
+    RampComponent = RampComponent.COMPONENT_TAIL,
+    Mask = new Component.M[5, 7]
+    {
+      { Component.M.MASK_SOURCE, Component.M.MASK_SOURCE, Component.M.MASK_SOURCE, Component.M.MASK_SOURCE,                         Component.M.MASK_IGNORE, Component.M.MASK_IGNORE, Component.M.MASK_TARGET },
+      { Component.M.MASK_SOURCE, Component.M.MASK_SOURCE, Component.M.MASK_SOURCE, Component.M.MASK_SOURCE,                         Component.M.MASK_IGNORE, Component.M.MASK_IGNORE, Component.M.MASK_TARGET },
+      { Component.M.MASK_SOURCE, Component.M.MASK_SOURCE, Component.M.MASK_SOURCE, Component.M.MASK_SOURCE | Component.M.MASK_ROOT, Component.M.MASK_TARGET, Component.M.MASK_TARGET, Component.M.MASK_TARGET },
+      { Component.M.MASK_SOURCE, Component.M.MASK_SOURCE, Component.M.MASK_SOURCE, Component.M.MASK_TARGET,                         Component.M.MASK_TARGET, Component.M.MASK_TARGET, Component.M.MASK_TARGET },
+      { Component.M.MASK_SOURCE, Component.M.MASK_SOURCE, Component.M.MASK_TARGET, Component.M.MASK_TARGET,                         Component.M.MASK_TARGET, Component.M.MASK_TARGET, Component.M.MASK_TARGET },
+    },
+    Terrace = new Component.M[5, 7]
+    {
+      { Component.M.MASK_SOURCE, Component.M.MASK_SOURCE, Component.M.MASK_SOURCE, Component.M.MASK_SOURCE,                         Component.M.MASK_SOURCE, Component.M.MASK_SOURCE, Component.M.MASK_TARGET },
+      { Component.M.MASK_SOURCE, Component.M.MASK_SOURCE, Component.M.MASK_SOURCE, Component.M.MASK_SOURCE,                         Component.M.MASK_SOURCE, Component.M.MASK_TARGET, Component.M.MASK_TARGET },
+      { Component.M.MASK_SOURCE, Component.M.MASK_SOURCE, Component.M.MASK_SOURCE, Component.M.MASK_SOURCE,                         Component.M.MASK_TARGET, Component.M.MASK_TARGET, Component.M.MASK_TARGET },
+      { Component.M.MASK_SOURCE, Component.M.MASK_SOURCE, Component.M.MASK_SOURCE, Component.M.MASK_TARGET,                         Component.M.MASK_TARGET, Component.M.MASK_TARGET, Component.M.MASK_TARGET },
+      { Component.M.MASK_SOURCE, Component.M.MASK_SOURCE, Component.M.MASK_TARGET, Component.M.MASK_TARGET,                         Component.M.MASK_TARGET, Component.M.MASK_TARGET, Component.M.MASK_TARGET },
+    },
+    Offset = new int[5, 7] {
+      {  0,  0,  0, -1, -2,  2,  1 },
+      {  0,  0, -1, -2,  2,  1,  0 },
+      {  0,  0,  0,  0,  0,  0,  0 },
+      {  0,  0,  0,  0,  0,  0,  0 },
+      {  0,  0,  0,  0,  0,  0,  0 },
+    },
+    Flags = new Model.TerrainInfo.Flag[5, 7] {
+      {
+        Model.TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED | Model.TerrainInfo.Flag.FLAG_IS_CLIFF_EDGE_LOCKED,
+        Model.TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED | Model.TerrainInfo.Flag.FLAG_IS_CLIFF_EDGE_LOCKED,
+        Model.TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED | Model.TerrainInfo.Flag.FLAG_IS_CLIFF_EDGE_LOCKED,
+        Model.TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED | Model.TerrainInfo.Flag.FLAG_IS_CLIFF_EDGE_LOCKED,
+        Model.TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED | Model.TerrainInfo.Flag.FLAG_IS_CLIFF_EDGE_LOCKED,
+        Model.TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED | Model.TerrainInfo.Flag.FLAG_IS_CLIFF_EDGE_LOCKED,
+        Model.TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED | Model.TerrainInfo.Flag.FLAG_IS_CLIFF_EDGE_LOCKED,
+      },
+      {
+        Model.TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED | Model.TerrainInfo.Flag.FLAG_IS_CLIFF_EDGE_LOCKED,
+        Model.TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED | Model.TerrainInfo.Flag.FLAG_IS_CLIFF_EDGE_LOCKED,
+        Model.TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED | Model.TerrainInfo.Flag.FLAG_IS_CLIFF_EDGE_LOCKED,
+        Model.TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED | Model.TerrainInfo.Flag.FLAG_IS_CLIFF_EDGE_LOCKED,
+        Model.TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED | Model.TerrainInfo.Flag.FLAG_IS_CLIFF_EDGE_LOCKED,
+        Model.TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED | Model.TerrainInfo.Flag.FLAG_IS_CLIFF_EDGE_LOCKED,
+        Model.TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED | Model.TerrainInfo.Flag.FLAG_IS_CLIFF_EDGE_LOCKED,
+      },
+      {
+        Model.TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED,
+        Model.TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED | Model.TerrainInfo.Flag.FLAG_IS_CLIFF_EDGE,
+        Model.TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED | Model.TerrainInfo.Flag.FLAG_IS_CLIFF_EDGE,
+        Model.TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED | Model.TerrainInfo.Flag.FLAG_IS_CLIFF_EDGE,
+        Model.TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED | Model.TerrainInfo.Flag.FLAG_IS_CLIFF_EDGE_LOCKED,
+        Model.TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED | Model.TerrainInfo.Flag.FLAG_IS_CLIFF_EDGE_LOCKED,
+        Model.TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED,
+      },
+      {
+        Model.TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED,
+        Model.TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED | Model.TerrainInfo.Flag.FLAG_IS_CLIFF_EDGE,
+        Model.TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED | Model.TerrainInfo.Flag.FLAG_IS_CLIFF_EDGE,
+        Model.TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED | Model.TerrainInfo.Flag.FLAG_IS_CLIFF_EDGE,
+        Model.TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED,
+        Model.TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED,
+        Model.TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED,
+      },
+      {
+        Model.TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED,
+        Model.TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED | Model.TerrainInfo.Flag.FLAG_IS_CLIFF_EDGE,
+        Model.TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED | Model.TerrainInfo.Flag.FLAG_IS_CLIFF_EDGE,
+        Model.TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED | Model.TerrainInfo.Flag.FLAG_IS_CLIFF_EDGE,
+        Model.TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED,
+        Model.TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED,
+        Model.TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED,
+      },
+    },
+  };
+  private static Ramp ramp_northeast = new Ramp()
+  {
+    Face = Face.FACE_NORTHEAST,
+    components = [
+      Registry.component_northeast_tail,
+      new Component {
+        RampComponent = RampComponent.COMPONENT_BODY,
+        Mask = new Component.M[4, 5]{
+          { Component.M.MASK_IGNORE, Component.M.MASK_IGNORE, Component.M.MASK_IGNORE, Component.M.MASK_IGNORE,                         Component.M.MASK_IGNORE },
+          { Component.M.MASK_IGNORE, Component.M.MASK_IGNORE, Component.M.MASK_IGNORE, Component.M.MASK_IGNORE,                         Component.M.MASK_IGNORE },
+          { Component.M.MASK_IGNORE, Component.M.MASK_IGNORE, Component.M.MASK_IGNORE, Component.M.MASK_IGNORE | Component.M.MASK_ROOT, Component.M.MASK_IGNORE },
+          { Component.M.MASK_IGNORE, Component.M.MASK_IGNORE, Component.M.MASK_IGNORE, Component.M.MASK_IGNORE,                         Component.M.MASK_IGNORE },
+        },
+        Terrace = new Component.M[4, 5]{
+          { Component.M.MASK_SOURCE, Component.M.MASK_SOURCE, Component.M.MASK_SOURCE, Component.M.MASK_SOURCE,                         Component.M.MASK_SOURCE },
+          { Component.M.MASK_SOURCE, Component.M.MASK_SOURCE, Component.M.MASK_SOURCE, Component.M.MASK_SOURCE,                         Component.M.MASK_SOURCE },
+          { Component.M.MASK_SOURCE, Component.M.MASK_SOURCE, Component.M.MASK_SOURCE, Component.M.MASK_SOURCE | Component.M.MASK_ROOT, Component.M.MASK_TARGET },
+          { Component.M.MASK_SOURCE, Component.M.MASK_SOURCE, Component.M.MASK_SOURCE, Component.M.MASK_IGNORE,                         Component.M.MASK_TARGET },
+        },
+        Offset = new int[4, 5] {
+          {  0,  0,  0,  0,  0 },
+          {  0,  0,  0,  0,  0 },
+          {  0,  0, -2, -1,  2 },
+          {  0,  0,  0,  0,  0 },
+        },
+        Flags = new Model.TerrainInfo.Flag[4, 5] {
+          {
+            Model.TerrainInfo.Flag.FLAG_NONE,
+            Model.TerrainInfo.Flag.FLAG_NONE,
+            Model.TerrainInfo.Flag.FLAG_NONE,
+            Model.TerrainInfo.Flag.FLAG_NONE,
+            Model.TerrainInfo.Flag.FLAG_NONE,
+          },
+          {
+            Model.TerrainInfo.Flag.FLAG_NONE,
+            Model.TerrainInfo.Flag.FLAG_NONE,
+            Model.TerrainInfo.Flag.FLAG_NONE,
+            Model.TerrainInfo.Flag.FLAG_NONE,
+            Model.TerrainInfo.Flag.FLAG_NONE,
+          },
+          {
+            Model.TerrainInfo.Flag.FLAG_IS_CLIFF_EDGE_LOCKED,
+            Model.TerrainInfo.Flag.FLAG_IS_CLIFF_EDGE_LOCKED,
+            Model.TerrainInfo.Flag.FLAG_IS_CLIFF_EDGE_LOCKED,
+            Model.TerrainInfo.Flag.FLAG_IS_CLIFF_EDGE_LOCKED,
+            Model.TerrainInfo.Flag.FLAG_IS_CLIFF_EDGE_LOCKED,
+          },
+          {
+            Model.TerrainInfo.Flag.FLAG_NONE,
+            Model.TerrainInfo.Flag.FLAG_NONE,
+            Model.TerrainInfo.Flag.FLAG_NONE,
+            Model.TerrainInfo.Flag.FLAG_NONE,
+            Model.TerrainInfo.Flag.FLAG_NONE,
+          },
+        },
+      },
+      Registry.component_northeast_tail.Reflect().Rotate() with {
+        RampComponent = RampComponent.COMPONENT_HEAD,
+      }
+
+    ],
+  };
+
   private static Ramp ramp_north = new Ramp()
   {
     Face = Face.FACE_NORTH,
     components = [
-        new Component {
-          RampComponent = RampComponent.COMPONENT_HEAD,
-          Mask = new Component.M[4, 6] {
-            { Component.M.MASK_SOURCE, Component.M.MASK_SOURCE, Component.M.MASK_SOURCE,                         Component.M.MASK_TARGET, Component.M.MASK_TARGET, Component.M.MASK_TARGET },
-            { Component.M.MASK_SOURCE, Component.M.MASK_SOURCE, Component.M.MASK_SOURCE | Component.M.MASK_ROOT, Component.M.MASK_TARGET, Component.M.MASK_TARGET, Component.M.MASK_TARGET },
-            { Component.M.MASK_SOURCE, Component.M.MASK_SOURCE, Component.M.MASK_SOURCE,                         Component.M.MASK_TARGET, Component.M.MASK_TARGET, Component.M.MASK_TARGET },
-            { Component.M.MASK_SOURCE, Component.M.MASK_SOURCE, Component.M.MASK_SOURCE,                         Component.M.MASK_TARGET, Component.M.MASK_TARGET, Component.M.MASK_TARGET },
-          },
-          Terrace = new Component.M[4, 6] {
-            { Component.M.MASK_SOURCE, Component.M.MASK_SOURCE, Component.M.MASK_SOURCE,                         Component.M.MASK_TARGET, Component.M.MASK_TARGET, Component.M.MASK_TARGET },
-            { Component.M.MASK_SOURCE, Component.M.MASK_SOURCE, Component.M.MASK_SOURCE,                         Component.M.MASK_TARGET, Component.M.MASK_TARGET, Component.M.MASK_TARGET },
-            { Component.M.MASK_SOURCE, Component.M.MASK_SOURCE, Component.M.MASK_SOURCE,                         Component.M.MASK_TARGET, Component.M.MASK_TARGET, Component.M.MASK_TARGET },
-            { Component.M.MASK_SOURCE, Component.M.MASK_SOURCE, Component.M.MASK_SOURCE,                         Component.M.MASK_TARGET, Component.M.MASK_TARGET, Component.M.MASK_TARGET },
-          },
-          Offset = new int[4, 6] {
-            {  0, -1, -2,  2,  1,  0 },
-            {  0, -1, -2,  2,  1,  0 },
-            {  0,  0,  0,  0,  0,  0 },
-            {  0,  0,  0,  0,  0,  0 },
-          },
-          Flags = new Model.TerrainInfo.Flag[4, 6] {
-            {
-              Model.TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED | Model.TerrainInfo.Flag.FLAG_IS_CLIFF_EDGE_LOCKED,
-              Model.TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED | Model.TerrainInfo.Flag.FLAG_IS_CLIFF_EDGE_LOCKED,
-              Model.TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED | Model.TerrainInfo.Flag.FLAG_IS_CLIFF_EDGE_LOCKED,
-              Model.TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED | Model.TerrainInfo.Flag.FLAG_IS_CLIFF_EDGE_LOCKED,
-              Model.TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED | Model.TerrainInfo.Flag.FLAG_IS_CLIFF_EDGE_LOCKED,
-              Model.TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED | Model.TerrainInfo.Flag.FLAG_IS_CLIFF_EDGE_LOCKED,
-            },
-            {
-              Model.TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED | Model.TerrainInfo.Flag.FLAG_IS_CLIFF_EDGE_LOCKED,
-              Model.TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED | Model.TerrainInfo.Flag.FLAG_IS_CLIFF_EDGE_LOCKED,
-              Model.TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED | Model.TerrainInfo.Flag.FLAG_IS_CLIFF_EDGE_LOCKED,
-              Model.TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED | Model.TerrainInfo.Flag.FLAG_IS_CLIFF_EDGE_LOCKED,
-              Model.TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED | Model.TerrainInfo.Flag.FLAG_IS_CLIFF_EDGE_LOCKED,
-              Model.TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED | Model.TerrainInfo.Flag.FLAG_IS_CLIFF_EDGE_LOCKED,
-            },
-            {
-              Model.TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED,
-              Model.TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED,
-              Model.TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED | Model.TerrainInfo.Flag.FLAG_IS_CLIFF_EDGE,
-              Model.TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED | Model.TerrainInfo.Flag.FLAG_IS_CLIFF_EDGE,
-              Model.TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED,
-              Model.TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED,
-            },
-            {
-              Model.TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED,
-              Model.TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED,
-              Model.TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED | Model.TerrainInfo.Flag.FLAG_IS_CLIFF_EDGE,
-              Model.TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED | Model.TerrainInfo.Flag.FLAG_IS_CLIFF_EDGE,
-              Model.TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED,
-              Model.TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED,
-            },
-          },
+      component_north_tail,
+      new Component {
+        RampComponent = RampComponent.COMPONENT_BODY,
+        Mask = new Component.M[1, 6] {
+          { Component.M.MASK_SOURCE, Component.M.MASK_SOURCE, Component.M.MASK_SOURCE | Component.M.MASK_ROOT, Component.M.MASK_TARGET, Component.M.MASK_TARGET, Component.M.MASK_TARGET },
         },
-        new Component {
-          RampComponent = RampComponent.COMPONENT_BODY,
-          Mask = new Component.M[1, 6] {
-            { Component.M.MASK_SOURCE, Component.M.MASK_SOURCE, Component.M.MASK_SOURCE | Component.M.MASK_ROOT, Component.M.MASK_TARGET, Component.M.MASK_TARGET, Component.M.MASK_TARGET },
-          },
-          Terrace = new Component.M[1, 6] {
-            { Component.M.MASK_SOURCE, Component.M.MASK_SOURCE, Component.M.MASK_SOURCE,                         Component.M.MASK_TARGET, Component.M.MASK_TARGET, Component.M.MASK_TARGET },
-          },
-          Offset = new int[1, 6] {
-            {  0, -1, -2,  2,  1,  0 },
-          },
-          Flags = new Model.TerrainInfo.Flag[1, 6] {
-            { Model.TerrainInfo.Flag.FLAG_IS_CLIFF_EDGE_LOCKED, Model.TerrainInfo.Flag.FLAG_IS_CLIFF_EDGE_LOCKED, Model.TerrainInfo.Flag.FLAG_IS_CLIFF_EDGE_LOCKED, Model.TerrainInfo.Flag.FLAG_IS_CLIFF_EDGE_LOCKED, Model.TerrainInfo.Flag.FLAG_IS_CLIFF_EDGE_LOCKED, Model.TerrainInfo.Flag.FLAG_IS_CLIFF_EDGE_LOCKED },
-          },
+        Terrace = new Component.M[1, 6] {
+          { Component.M.MASK_SOURCE, Component.M.MASK_SOURCE, Component.M.MASK_SOURCE,                         Component.M.MASK_TARGET, Component.M.MASK_TARGET, Component.M.MASK_TARGET },
         },
-        new Component {
-          RampComponent = RampComponent.COMPONENT_TAIL,
-          Mask = new Component.M[4, 6] {
-            { Component.M.MASK_SOURCE, Component.M.MASK_SOURCE, Component.M.MASK_SOURCE,                         Component.M.MASK_TARGET, Component.M.MASK_TARGET, Component.M.MASK_TARGET },
-            { Component.M.MASK_SOURCE, Component.M.MASK_SOURCE, Component.M.MASK_SOURCE,                         Component.M.MASK_TARGET, Component.M.MASK_TARGET, Component.M.MASK_TARGET },
-            { Component.M.MASK_SOURCE, Component.M.MASK_SOURCE, Component.M.MASK_SOURCE | Component.M.MASK_ROOT, Component.M.MASK_TARGET, Component.M.MASK_TARGET, Component.M.MASK_TARGET },
-            { Component.M.MASK_SOURCE, Component.M.MASK_SOURCE, Component.M.MASK_SOURCE,                         Component.M.MASK_TARGET, Component.M.MASK_TARGET, Component.M.MASK_TARGET },
-          },
-          Terrace = new Component.M[4, 6] {
-            { Component.M.MASK_SOURCE, Component.M.MASK_SOURCE, Component.M.MASK_SOURCE,                         Component.M.MASK_TARGET, Component.M.MASK_TARGET, Component.M.MASK_TARGET },
-            { Component.M.MASK_SOURCE, Component.M.MASK_SOURCE, Component.M.MASK_SOURCE,                         Component.M.MASK_TARGET, Component.M.MASK_TARGET, Component.M.MASK_TARGET },
-            { Component.M.MASK_SOURCE, Component.M.MASK_SOURCE, Component.M.MASK_SOURCE,                         Component.M.MASK_TARGET, Component.M.MASK_TARGET, Component.M.MASK_TARGET },
-            { Component.M.MASK_SOURCE, Component.M.MASK_SOURCE, Component.M.MASK_SOURCE,                         Component.M.MASK_TARGET, Component.M.MASK_TARGET, Component.M.MASK_TARGET },
-          },
-          Offset = new int[4, 6] {
-            {  0,  0,  0,  0,  0,  0 },
-            {  0,  0,  0,  0,  0,  0 },
-            {  0, -1, -2,  2,  1,  0 },
-            {  0, -1, -2,  2,  1,  0 },
-          },
-          Flags = new Model.TerrainInfo.Flag[4, 6] {
-            {
-              Model.TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED,
-              Model.TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED,
-              Model.TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED | Model.TerrainInfo.Flag.FLAG_IS_CLIFF_EDGE,
-              Model.TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED | Model.TerrainInfo.Flag.FLAG_IS_CLIFF_EDGE,
-              Model.TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED,
-              Model.TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED,
-            },
-            {
-              Model.TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED,
-              Model.TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED,
-              Model.TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED | Model.TerrainInfo.Flag.FLAG_IS_CLIFF_EDGE,
-              Model.TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED | Model.TerrainInfo.Flag.FLAG_IS_CLIFF_EDGE,
-              Model.TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED,
-              Model.TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED,
-            },
-            {
-              Model.TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED | Model.TerrainInfo.Flag.FLAG_IS_CLIFF_EDGE_LOCKED,
-              Model.TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED | Model.TerrainInfo.Flag.FLAG_IS_CLIFF_EDGE_LOCKED,
-              Model.TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED | Model.TerrainInfo.Flag.FLAG_IS_CLIFF_EDGE_LOCKED,
-              Model.TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED | Model.TerrainInfo.Flag.FLAG_IS_CLIFF_EDGE_LOCKED,
-              Model.TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED | Model.TerrainInfo.Flag.FLAG_IS_CLIFF_EDGE_LOCKED,
-              Model.TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED | Model.TerrainInfo.Flag.FLAG_IS_CLIFF_EDGE_LOCKED,
-            },
-            {
-              Model.TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED | Model.TerrainInfo.Flag.FLAG_IS_CLIFF_EDGE_LOCKED,
-              Model.TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED | Model.TerrainInfo.Flag.FLAG_IS_CLIFF_EDGE_LOCKED,
-              Model.TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED | Model.TerrainInfo.Flag.FLAG_IS_CLIFF_EDGE_LOCKED,
-              Model.TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED | Model.TerrainInfo.Flag.FLAG_IS_CLIFF_EDGE_LOCKED,
-              Model.TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED | Model.TerrainInfo.Flag.FLAG_IS_CLIFF_EDGE_LOCKED,
-              Model.TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED | Model.TerrainInfo.Flag.FLAG_IS_CLIFF_EDGE_LOCKED,
-            },
-          },
+        Offset = new int[1, 6] {
+          {  0, -1, -2,  2,  1,  0 },
         },
-      ],
+        Flags = new Model.TerrainInfo.Flag[1, 6] {
+          { Model.TerrainInfo.Flag.FLAG_IS_CLIFF_EDGE_LOCKED, Model.TerrainInfo.Flag.FLAG_IS_CLIFF_EDGE_LOCKED, Model.TerrainInfo.Flag.FLAG_IS_CLIFF_EDGE_LOCKED, Model.TerrainInfo.Flag.FLAG_IS_CLIFF_EDGE_LOCKED, Model.TerrainInfo.Flag.FLAG_IS_CLIFF_EDGE_LOCKED, Model.TerrainInfo.Flag.FLAG_IS_CLIFF_EDGE_LOCKED },
+        },
+      },
+      component_north_tail.Reflect().Rotate().Rotate() with {
+        RampComponent = RampComponent.COMPONENT_HEAD,
+      },
+    ],
   };
 
   internal static readonly List<Ramp> templates = [
@@ -509,6 +662,11 @@ public static class Registry
     ramp_north.Rotate(),
     ramp_north.Rotate().Rotate(),
     ramp_north.Rotate().Rotate().Rotate(),
+
+    ramp_northeast,
+    ramp_northeast.Rotate(),
+    ramp_northeast.Rotate().Rotate(),
+    ramp_northeast.Rotate().Rotate().Rotate(),
   ];
 
   public static List<Face> SupportedFaces()

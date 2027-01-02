@@ -117,50 +117,65 @@ public class ContourTest
 				[new (0, 0), new (1, 1), new (0, 2)]
 			),
 			(
-				"SharpTurn/Clockwise",
-				new int[2, 2]
+				// Consider the contour
+				//
+				//  1 0 0
+				//  a b c
+				//
+				// This occurs when our contour specifies cells must be orthogonal to
+				// each other, and due to e.g. line decomposition, thec contour is
+				// truncated in the corner piece a.
+				//
+				// Testing only the left side of the ab segment at a will surface the
+				// higher terrace, which would mean the segment is treated incorrectly
+				// as orientated counterclockwise.
+				//
+				// This test ensures we are checking some minimum threshold of cells to
+				// ensure these corner cases do not occur.
+				//
+				// Note that the case
+				//
+				// 1 1 0 0
+				// a b c d
+				//
+				// Should never occur in our map generation.
+				"L",
+				new int[3, 2]
 				{
 					{ 1, 1 },
 					{ 1, 0 },
+					{ 1, 0 },
 				},
-				[new (0, 0), new (0, 1)],
-				[new (0, 0), new (0, 1)]
+				[ new (0, 0), new (1, 0), new (2, 0) ],
+				[ new (0, 0), new (1, 0), new (2, 0) ]
 			),
 			(
-				"SharpTurn/Counterclockwise",
-				new int[2, 2]
+				"L/Orthogonal",
+				new int[3, 2]
 				{
 					{ 1, 1 },
 					{ 1, 0 },
+					{ 1, 0 },
 				},
-				[new (0, 1), new (0, 0)],
-				[new (0, 0), new (0, 1)]
+				[ new (0, 1), new (0, 0), new (1, 0), new (2, 0) ],
+				[ new (0, 1), new (0, 0), new (1, 0), new (2, 0) ]
 			),
 			(
-				"SharpTurn/Invert/Clockwise",
-				new int[2, 2]
+				"L/Diagonal",
+				new int[3, 2]
 				{
 					{ 1, 1 },
-					{ 0, 1 },
+					{ 1, 0 },
+					{ 1, 0 },
 				},
-				[new (0, 0), new (0, 1)],
-				[new (0, 0), new (0, 1)]
-			),
-			(
-				"SharpTurn/Invert/Counterclockwise",
-				new int[2, 2]
-				{
-					{ 1, 1 },
-					{ 0, 1 },
-				},
-				[new (0, 1), new (0, 0)],
-				[new (0, 0), new (0, 1)]
+				[ new (0, 1), new (1, 0), new (2, 0) ],
+				[ new (0, 1), new (1, 0), new (2, 0) ]
 			),
 		};
 
 		foreach (var tc in configs)
 		{
-			var got = DF.X.TileMap.Lib.Algorithms.Contour.ForceHelicity(tc.data, tc.c, false);
+			var got = DF.X.TileMap.Lib.Algorithms.Contour.ForceHelicity(tc.data, tc.c);
 
 			bool s = got.SequenceEqual(tc.want);
 

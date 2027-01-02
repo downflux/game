@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Numerics;
 using Godot;
 
 namespace DF.X.TileMap.Lib.Algorithms;
@@ -194,121 +193,94 @@ public static class Contour
 		return segments;
 	}
 
+	private static readonly Vector2I[] ns =
+	[
+		new(-1, -1), new(0, -1), new(1, -1),
+		new(-1,  0),             new(1,  0),
+		new(-1,  1), new(0,  1), new(1,  1),
+	];
+
 	/// <summary>
-	/// Enforce contours run clockwise around the higher terrace. This allows
-	/// for us to consider ramp directions in the "normal" order, i.e. N to NE
-	/// to E etc.
+	/// Enforce contours run clockwise around the higher terrace. This allows for
+	/// us to consider ramp directions in the "normal" order, i.e. N to N to NE
+	/// etc.
 	/// </summary>
-	/// <param name="inverted_y">
-	/// 	Set to true when used in conjunction with Godot. Inverted Y-coordinates
-	/// 	will reverse the rendered helicity.
-	/// </param>
-	public static List<Vector2I> ForceHelicity(int[,] terraces, List<Vector2I> c, bool inverted_y = false)
+	public static List<Vector2I> ForceHelicity(int[,] terraces, List<Vector2I> c)
 	{
-		c = new List<Vector2I>(c);
-		// Check the left side of the start of the contour. We can check the
-		// concavity of the contour relative to its surroundings by checking
-		// if the test cells are lower than the terrace level of the contour.
-		//
-		//   0 0 0
-		//   c c c
-		//   1 1 1
-		//
-		// This diagram assumes we are on the normal, non-inverted XY plane;
-		// increasing y-values go up.
-		//
-		// Adjacent cells in the contour list are
-		// 
-		//   1. guaranteed to be neighbors in 2D space; and
-		//   2. guaranteed to be a non-looping line segment.
-		//
-		// The contour is always on the higher terrace, and we arbitrarily
-		// enforce that the contour must be clockwise, i.e. the first element
-		// should be on the left side of this example. If this is  not the case,
-		// we reverse the order of the contour. 
-		if (c.Count >= 2)
+		if (c.Count < 2)
 		{
-			bool success = false;
-			bool is_clockwise = true;
+			return c;
+		}
 
-			for (int i = 0; i < c.Count - 1 && !success; i++)
+		// We are calculating a weighted sum of the "sidedness" of the cliff, where
+		// we take into account all neighbors of the points along the curve and
+		// their sign difference from the defined curve terrace. We consider a curve
+		// (a, b) to run clockwise if most of the neighbors on the "right" side of
+		// the curve are at the same terrace level.
+		//
+		//   0 0 b 1
+		//   0 / 1 1
+		//   0 | 1 1
+		//   0 a 1 1
+		//
+		// We weigh each neighbor's contribution to the sum by calculating its
+		// subtended angle to the curve. The smaller the angle, the smaller the
+		// contribution. We approximate the subtended angle between a point n off
+		// the curve to a point m on the curve, with localized curve direction d as
+		//
+		//   theta ~ || d x (n - m) || / || n - m || ** 2
+		//
+		// Note that this is the midpoint approximation for the subtended angle,
+		// where m = (a + b) / 2.
+		float is_clockwise = 0f;
+
+		for (int i = 0; i < c.Count - 1; i++)
+		{
+			Vector2I a = c[i];
+			Vector2I b = c[i + 1];
+
+			Godot.Vector2 d = b - a;
+			Godot.Vector2 m = (Godot.Vector2)(a + b) * 0.5f;
+
+			HashSet<Vector2I> neighbors = new();
+
+			neighbors.Clear();
+
+			foreach (Vector2I p in new List<Vector2I> { a, b })
 			{
-				Vector2I a = c[i];
-				Vector2I b = c[i + 1];
 
-				Vector2I d = b - a;
-				Vector2I n = new Vector2I(-Math.Sign(d.Y), Math.Sign(d.X));
-
-				// Consider the first two cells of a contour [a, b], and assume they are
-				// aligned with an axis.
-				//
-				//   0 0
-				//   a b
-				//   1 1
-				//
-				// We will need to check the left side of the vector ab. If the lower
-				// terrace is on the left, the contour is already clockwise. However, if a
-				// and b are on the edge of a map, there is no left side to test.
-				// 
-				//   a b
-				//   1 1
-				//
-				// Therefore, we must fallback to testing the right side of ab. Here, the
-				// contour is clockwise if the right side is of the same terrace height.
-				//
-				// Next, consider another contour which is in a diagonal.
-				//
-				//   0 b
-				//   a 1
-				//
-				// Note that there is no way for the candidate test cell to be
-				// out-of-bounds in a rectangular map.
-				List<Vector2I> candidates = n.LengthSquared() == 1 ? [
-					a + n,
-					b + n,
-				] : [
-					a + new Vector2I((d.X - d.Y) / 2, (d.X + d.Y) / 2),
-				];
-
-				foreach (Vector2I p in candidates)
+				foreach (Vector2I offset in Contour.ns)
 				{
-					bool is_oob = p.X < 0 || p.Y < 0 || p.X >= terraces.GetLength(0) || p.Y >= terraces.GetLength(1);
-					if (!is_oob)
+					Vector2I n = p + offset;
+					if (n.X < 0 || n.Y < 0 || n.X >= terraces.GetLength(0) || n.Y >= terraces.GetLength(1))
 					{
-						success = true;
-						is_clockwise &= terraces[c[0].X, c[0].Y] > terraces[p.X, p.Y];
+						continue;
 					}
+
+					neighbors.Add(n);
 				}
 			}
 
-			if (!success)
+
+			foreach (Vector2I n in neighbors)
 			{
-				is_clockwise = false;
-
-				Vector2I a = c[0];
-				Vector2I b = c[1];
-
-				Vector2I d = b - a;
-				Vector2I n = new Vector2I(-Math.Sign(d.Y), Math.Sign(d.X));
-				List<Vector2I> candidates = [
-					a - n,
-					b - n,
-				];
-
-				foreach (Vector2I p in candidates)
+				Godot.Vector2 r = n - m;
+				float rsq = r.LengthSquared();
+				if (rsq == 0)
 				{
-					bool is_oob = p.X < 0 || p.Y < 0 || p.X >= terraces.GetLength(0) || p.Y >= terraces.GetLength(1);
-					if (!is_oob)
-					{
-						is_clockwise |= terraces[c[0].X, c[0].Y] <= terraces[p.X, p.Y];
-					}
+					continue;
 				}
-			}
 
-			if (inverted_y ^ !is_clockwise)
-			{
-				c.Reverse();
+				float ic = terraces[n.X, n.Y] < terraces[a.X, a.Y] ? 1 : -1;
+				is_clockwise += ic * (d.Cross(r) / rsq);
 			}
+		}
+
+		c = c.Select(x => x).ToList();
+
+		if (is_clockwise < 0)
+		{
+			c.Reverse();
 		}
 
 		return c;

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using DF.X.TileMap.Lib.Algorithms;
 using DF.X.TileMap.Model;
 using Godot;
 
@@ -129,7 +130,7 @@ public class Terrain
 		this.terrace_noise.NoiseType = Godot.FastNoiseLite.NoiseTypeEnum.SimplexSmooth;
 
 		this.offset_noise.NoiseType = Godot.FastNoiseLite.NoiseTypeEnum.Perlin;
-		this.offset_noise.Frequency = 0.07f;
+		this.offset_noise.Frequency = 0.05f;
 		this.offset_noise.FractalType = Godot.FastNoiseLite.FractalTypeEnum.Fbm;
 		this.offset_noise.FractalLacunarity = 2.7f;
 		this.offset_noise.FractalWeightedStrength = 0.75f;
@@ -168,10 +169,11 @@ public class Terrain
 	{
 		foreach (Model.TerrainInfo ti in Model.Terrain.ForEach(m.Terrain()).Where(x => !x.Flags.HasFlag(TerrainInfo.Flag.FLAG_IS_CLIFF_EDGE_LOCKED)))
 		{
+			// TODO(minkezhang): Swap to FEATURE_DEFAULT after fixing ForceHelicity.
 			foreach (Model.TerrainInfo n in Model.Terrain.ForEachNeighbor(
 				m.Terrain(),
 				ti.Position,
-				Model.Terrain.ForEachNeighborFeatures.FEATURE_DEFAULT))
+				Model.Terrain.ForEachNeighborFeatures.FEATURE_ORTHOGONAL))
 			{
 				if (ti.Terrace != n.Terrace)
 				{
@@ -222,66 +224,101 @@ public class Terrain
 			Array.Clear(mask);
 
 			foreach (Model.TerrainInfo ti in Model.Terrain.ForEach(
-				m.Terrain()).Where(
-					x =>
-						// Filter out already-generated ramps.
-						!x.Flags.HasFlag(Model.TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED) &&
-
-						x.Flags.HasFlag(Model.TerrainInfo.Flag.FLAG_IS_CLIFF_EDGE) &&
-						x.Terrace == source &&
-
-						// Filter out otherwise visited cells, e.g. transitional cells
-						// and ramp bodies.
-						!closed[x.Position.X, x.Position.Y]))
+				m.Terrain()).Where(x => x.Flags.HasFlag(Model.TerrainInfo.Flag.FLAG_IS_CLIFF_EDGE)))
 			{
-				mask[ti.Position.X, ti.Position.Y] = Lib.Ramp.Registry.Match(
-					m.Terrain(),
-					ti).Any(x => x == face);
+				mask[ti.Position.X, ti.Position.Y] = true;
 			}
 
-			foreach (List<Godot.Vector2I> s in Lib.Algorithms.Contour.Get(mask))
+			foreach (List<Vector2I> s in Lib.Algorithms.Contour.Get(mask))
 			{
-				// Enforce contours run clockwise around the higher terrace. This allows
-				// for us to consider ramp directions in the "normal" order, i.e. N to NE
-				// to E etc.
-				ContourInfo raw = new Model.ContourInfo
-				{
-					Source = source,
-					Target = target,
-					Face = face,
-					Segment = Lib.Algorithms.Contour.ForceHelicity(terraces, s, true),
-				};
+				// Enforce contours run clockwise around the higher terrace.
+				List<Vector2I> raw = Lib.Algorithms.Contour.ForceHelicity(terraces, s);
 
-				// Generate and filter for all non-trivial continuous lines. Each line
-				// is guaranteed to support a specific ramp face.
-				foreach (ContourInfo line in Lib.Algorithms.LineDetector.Get(
-					raw,
-					4 * c.TerrainRampDeformation * Lib.Algorithms.LineDetector.k_epsilon).Where(
-						x => x.Segment.Count >= Generator.Terrain.k_min_ramp_width))
-				{
-					(
-						Model.ContourInfo ramp,
-						List<TerrainInfo> mutations) = Lib.Ramp.Registry.Diff(
-							m.Terrain(),
-							line);
+				// The contour may already have ramps allocated along it. Extract
+				// contiguous substrings of the contour to be used for finding
+				// additional ramps.
+				List<List<Vector2I>> unallocated = [];
+				int? head = null;
+				int? tail = null;
 
-					if (ramp.Segment.Count >= Generator.Terrain.k_min_ramp_width)
+				for (int i = 0; i < raw.Count; i++)
+				{
+					TerrainInfo ti = m.Terrain().Get(raw[i]);
+					bool is_candidate =
+						// Cell is on the correct terrace level.
+						ti.Terrace == source &&
+						// Cell can no longer be edited.
+						!ti.Flags.HasFlag(Model.TerrainInfo.Flag.FLAG_IS_HEIGHT_LOCKED) &&
+						// Cell has not been previously edited as part of another ramp.
+						!closed[ti.Position.X, ti.Position.Y];
+
+					if (is_candidate)
 					{
-						foreach (Model.TerrainInfo ti in mutations)
+						if (head == null)
 						{
-							closed[ti.Position.X, ti.Position.Y] = true;
-							m.Terrain().Set(ti.Position, ti);
+							head = i;
 						}
+						else
+						{
+							tail = i;
+						}
+					}
+					else
+					{
+						if (head != null && tail != null)
+						{
+							unallocated.Add(raw.Slice(head.Value, tail.Value - head.Value + 1));
+						}
+						head = null;
+						tail = null;
+					}
+				}
 
-						// May changed terrace values of adjacent cells, which means the
-						// the cliff edges may have changed.
-						//
-						// TODO(minkezhang): Check if we can skip setting the cliff edge
-						// for all cells -- perhaps just the neighbors of the mutations
-						// that are not mutations themselves?
-						this.SetCliffEdge(m, c);
+				// Add remaining elements of the raw contour if they exist.
+				if (head != null && tail != null)
+				{
+					unallocated.Add(raw.Slice(head.Value, tail.Value - head.Value + 1));
+				}
 
-						cs.Add(ramp);
+				foreach (List<Vector2I> u in unallocated)
+				{
+					ContourInfo uc = new ContourInfo
+					{
+						Source = source,
+						Target = target,
+						Face = face,
+						Segment = u,
+					};
+
+					foreach (ContourInfo line in Lib.Algorithms.LineDetector.Get(
+						uc,
+						4 * c.TerrainRampDeformation * Lib.Algorithms.LineDetector.k_epsilon).Where(
+							x => x.Segment.Count >= Generator.Terrain.k_min_ramp_width))
+					{
+						(
+							Model.ContourInfo ramp,
+							List<TerrainInfo> mutations) = Lib.Ramp.Registry.Diff(
+								m.Terrain(),
+								line);
+
+						if (ramp.Segment.Count >= Generator.Terrain.k_min_ramp_width)
+						{
+							foreach (Model.TerrainInfo ti in mutations)
+							{
+								closed[ti.Position.X, ti.Position.Y] = true;
+								m.Terrain().Set(ti.Position, ti);
+							}
+
+							// May changed terrace values of adjacent cells, which means the
+							// the cliff edges may have changed.
+							//
+							// TODO(minkezhang): Check if we can skip setting the cliff edge
+							// for all cells -- perhaps just the neighbors of the mutations
+							// that are not mutations themselves?
+							this.SetCliffEdge(m, c);
+
+							cs.Add(ramp);
+						}
 					}
 				}
 			}
@@ -581,13 +618,8 @@ public class Terrain
 		Queue<Godot.Vector2I> open = new();
 
 		// Populate the initial cliff edges. We consider a cell to be a terrace
-		// cliff if the cell has at least one orthogonal cell which is on a
+		// cliff if the cell has at least one adjacent cell which is on a
 		// different terrace level.
-		//
-		// For the most part, this eliminates the "corner" cliff pattern, e.g.
-		//
-		//   x x x
-		//       x
 		//
 		// which should lead to more natural-looking terrain during the healing
 		// and cliff generation phases. These corners will still show up on the
