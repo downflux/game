@@ -20,6 +20,7 @@ public partial class UI : Node2D
 				TerrainOceanBias = (float)this.GetNode<Godot.HSlider>("Terrain/OceanBias/Value").Value,
 				TerrainRampDeformation = (float)this.GetNode<Godot.HSlider>("Structures/RampDeformation/Value").Value,
 				TerrainTerraceSize = (float)this.GetNode<Godot.HSlider>("Terrain/TerraceSize/Value").Value,
+				TerrainOceanDepthBias = (float)this.GetNode<Godot.HSlider>("Terrain/OceanDepth/Value").Value,
 				Features = Controller.Generator.Features.FEATURE_NONE | (
 					this.GetNode<Godot.CheckButton>("Terrain/SmoothTerrace/Value").ButtonPressed ? Controller.Generator.Features.FEATURE_TERRACE_SMOOTHING : Controller.Generator.Features.FEATURE_NONE) | (
 					this.GetNode<Godot.CheckButton>("Terrain/GenerateOffset/Value").ButtonPressed ? Controller.Generator.Features.FEATURE_TERRACE_OFFSET : Controller.Generator.Features.FEATURE_NONE) | (
@@ -41,6 +42,7 @@ public partial class UI : Node2D
 			this.GetNode<Godot.HSlider>("Terrain/OceanBias/Value").Value = value.TerrainOceanBias;
 			this.GetNode<Godot.HSlider>("Structures/RampDeformation/Value").Value = value.TerrainRampDeformation;
 			this.GetNode<Godot.HSlider>("Terrain/TerraceSize/Value").Value = value.TerrainTerraceSize;
+			this.GetNode<Godot.HSlider>("Terrain/OceanDepth/Value").Value = value.TerrainOceanDepthBias;
 			this.GetNode<Godot.CheckButton>("Terrain/SmoothTerrace/Value").ButtonPressed = value.Features.HasFlag(Controller.Generator.Features.FEATURE_TERRACE_SMOOTHING);
 			this.GetNode<Godot.CheckButton>("Terrain/GenerateOffset/Value").ButtonPressed = value.Features.HasFlag(Controller.Generator.Features.FEATURE_TERRACE_OFFSET);
 			this.GetNode<Godot.CheckButton>("Terrain/SmoothOffset/Value").ButtonPressed = value.Features.HasFlag(Controller.Generator.Features.FEATURE_TERRACE_SMOOTH_OFFSET);
@@ -59,6 +61,7 @@ public partial class UI : Node2D
 		this.GetNode<Godot.HSlider>("Terrain/OceanBias/Value").ValueChanged += _v => this.IsChangedEventHandler?.Invoke(this, this.Config);
 		this.GetNode<Godot.HSlider>("Structures/RampDeformation/Value").ValueChanged += _v => this.IsChangedEventHandler?.Invoke(this, this.Config);
 		this.GetNode<Godot.HSlider>("Terrain/TerraceSize/Value").ValueChanged += _v => this.IsChangedEventHandler?.Invoke(this, this.Config);
+		this.GetNode<Godot.HSlider>("Terrain/OceanDepth/Value").ValueChanged += _v => this.IsChangedEventHandler?.Invoke(this, this.Config);
 		this.GetNode<Godot.CheckButton>("Terrain/SmoothTerrace/Value").Toggled += _v => this.IsChangedEventHandler?.Invoke(this, this.Config);
 		this.GetNode<Godot.CheckButton>("Terrain/GenerateOffset/Value").Toggled += _v => this.IsChangedEventHandler?.Invoke(this, this.Config);
 		this.GetNode<Godot.CheckButton>("Terrain/SmoothOffset/Value").Toggled += _v => this.IsChangedEventHandler?.Invoke(this, this.Config);

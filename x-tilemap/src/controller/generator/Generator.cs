@@ -70,6 +70,13 @@ public struct Config
 	public float TerrainRampDeformation = 0.25f;
 
 	/// <summary>
+	/// TerrainOceanDepthBias represents how fast bodies of water will sink to
+	/// the lowest depth. This is a normalized value in the closed interval
+	/// <c>[0, 1]</c>. The higher the value, the more quickly ocean offsets drop.
+	/// </summary>
+	public float TerrainOceanDepthBias = 0.5f;
+
+	/// <summary>
 	/// Optional features of the map generation flow. All features should be on
 	/// by default. Turning off features is useful for debugging.
 	/// </summary>
@@ -117,6 +124,7 @@ public class Terrain
 	private static readonly float k_elevation_bias_weight = 3f;
 	private static readonly float k_ocean_bias_weight = 3f;
 	private static readonly float k_terrace_size_weight = 2.1f;
+	private static readonly float k_ocean_depth_bias = 0.15f;
 
 	private static readonly int k_min_ramp_width = 5;
 
@@ -124,6 +132,7 @@ public class Terrain
 	private readonly Godot.FastNoiseLite ocean_noise = new();
 	private readonly Godot.FastNoiseLite terrace_noise = new();
 	private readonly Godot.FastNoiseLite offset_noise = new();
+	private readonly Godot.RandomNumberGenerator random_ocean_offset = new();
 
 	public Terrain()
 	{
@@ -144,6 +153,7 @@ public class Terrain
 		this.ocean_noise.Seed = (int)this.random.Randi();
 		this.terrace_noise.Seed = (int)this.random.Randi();
 		this.offset_noise.Seed = (int)this.random.Randi();
+		this.random_ocean_offset.Seed = (ulong)this.random.Randi();
 
 		float x = 1 - c.TerrainTerraceSize;
 		float k = Terrain.k_terrace_size_weight;
@@ -528,13 +538,40 @@ public class Terrain
 				2 * c.KTerrainMaxTerraceVariation
 			) - c.KTerrainMaxTerraceVariation;
 
+			// Set ocean depth pressure.
+			if (ti.Terrace == TerrainInfo.TerraceLevel.TERRACE_LEVEL_SEA)
+			{
+				int depth = c.KTerrainMaxTerraceVariation;
+				if (ti.CliffDistance != null)
+				{
+					// Pressure the elevation downwards the further a cell is from the
+					// nearest landmass.
+					depth = (int)ti.CliffDistance / 4;
+
+					float decayRate = Terrain.k_ocean_depth_bias * Math.Clamp(c.TerrainOceanDepthBias, 0, 1);
+
+					if (
+						this.random_ocean_offset.Randf() < Mathf.Exp(-(float)ti.CliffDistance * decayRate))
+					{
+						depth = 0;
+					}
+				}
+				offset = Math.Clamp(
+					offset - depth,
+					-c.KTerrainMaxTerraceVariation,
+					c.KTerrainMaxTerraceVariation);
+			}
+
 			m.Terrain().Set(
 				ti.Position,
 				ti with
 				{
 					// Take into account any offsets already added, e.g. during ramp
 					// generation.
-					Offset = Math.Clamp(ti.Offset + offset, -c.KTerrainMaxTerraceVariation, c.KTerrainMaxTerraceVariation),
+					Offset = Math.Clamp(
+						ti.Offset + offset,
+						-c.KTerrainMaxTerraceVariation,
+						c.KTerrainMaxTerraceVariation),
 				});
 		}
 
